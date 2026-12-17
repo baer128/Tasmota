@@ -84,3 +84,16 @@ der Bedienprozedur, nicht eine behauptete Softwaregarantie.
 Das Fehlen eines verifizierten Positionssensors bleibt eine ausdrückliche Grenze.
 MT6816-Unterstützung ist eine spätere Option nach Prüfung von Magnet/Bestückung
 und mechanischem Bezug; sie wird nicht stillschweigend vorausgesetzt.
+
+## Konkretisierung nach Pin-Diagramm-Abgleich
+
+Für Version 1 wird MT6816 ausschließlich dokumentiert; seine GPIOs 15/14/12/13
+sind nicht frei zu verplanen. Eine spätere Positionsrückmeldung wird über einen
+optionalen Adapter an die generische Motorsteuerung angebunden. Kammerzählung,
+Leerstatus und Nachfüllen bleiben ausschließlich in der Futterzustandsmaschine.
+
+DIP-Pegel bestimmen die UART-Adresse weiterhin, auch bei per Register gewählter
+Microstep-Auflösung. Die spätere Initialisierung muss Adresse und Registerwerte
+prüfen, bevor sie Bewegung erlaubt; Details im Hardware-Audit. Der OLED-
+Quellenwiderspruch SDA21/SCL22 versus SDA22/SCL21 bleibt bis zum Boardabgleich
+offen. Die Basisfirmware erhält dadurch keine neue GPIO-Zuordnung.

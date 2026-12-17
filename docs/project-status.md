@@ -114,3 +114,13 @@ Release und Debug sind erfolgreich; genaue Zahlen und Artefaktprüfsummen siehe
 [build.md](build.md) und [build-results.json](build-results.json).
 Nächster Software-Schritt ist der isolierte TMCStepper-/FastAccelStepper-
 Kompatibilitätstest. Kein Motorcode, kein Motorstrom und keine Flash-Freigabe.
+
+## Ergänzung: Pin-Diagramm und DIP-Schalter
+
+Pin-Diagramm gegen Schaltplan geprüft: UART, interne/externe Motorsignale,
+Tasten und MT6816 stimmen überein. OLED ist zwischen den Herstellerquellen
+vertauscht (Diagramm SDA21/SCL22, Schaltplan/README/Code SDA22/SCL21).
+DIP-Pegeltabelle, Microstep-Override via UART, fortbestehende UART-Adresswahl
+und Reset-Verhalten sind im Hardware-Audit beschrieben. MT6816 bleibt außerhalb
+von Version 1, spätere optionale Integration ist in der Architektur berücksichtigt.
+Nur Dokumentation geändert; keine neue Firmware oder GPIO-Konfiguration.

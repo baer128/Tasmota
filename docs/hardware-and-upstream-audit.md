@@ -50,8 +50,8 @@ Geprüfter Hersteller-Quellstand:
 - [Schaltplan](https://github.com/Xinyuan-LilyGO/T-Motor/blob/a867ce9fb0b56c491e3272ae722d607ec00b9259/Schematic/T-Motor.pdf)
 
 **Boardrevision des bestellten Kits: unverifiziert.** Die Tabelle ist durch
-Herstellerdokumentation/-beispiele belegt, noch nicht durch Schaltplanabgleich
-und Prüfung der gelieferten Platine bestätigt.
+Herstellerdokumentation/-beispiele und Schaltplan belegt; die OLED-Leitungen
+widersprechen dem offiziellen Pin-Diagramm. Die reale Platine ist noch ungeprüft.
 
 | Funktion | GPIO | Status |
 | --- | --- | --- |
@@ -59,8 +59,8 @@ und Prüfung der gelieferten Platine bestätigt.
 | DIR / STEP | 18 / 23 | Quelle belegt; Hardware unverifiziert |
 | CLK / SPREAD | 19 / 4 | Quelle belegt; Hardware unverifiziert |
 | ESP32 UART RX / TX | 26 / 27 | Quelle belegt; Hardware unverifiziert |
-| I²C SCL / SDA | 21 / 22 | Quelle belegt; Hardware unverifiziert |
-| NEXT / ENTER / MENU | 36 / 34 / 35 | Quelle belegt; Hardware unverifiziert |
+| I²C SCL / SDA | Schaltplan: 21 / 22; Pin-Diagramm: 22 / 21 | Quellenwiderspruch; noch nicht als GPIO-Profil freigegeben |
+| B1/NEXT / B2/ENTER / B3/MENU | 36 / 34 / 35 | Diagramm, Schaltplan und Beispiel stimmen überein; Hardware unverifiziert |
 | MT6816 CS / SCLK / MISO / MOSI | 15 / 14 / 12 / 13 | Quelle belegt; Bestückung/Funktion unverifiziert |
 | Externe STEP / DIR / EN-Eingänge | 25 / 32 / 33 | Quelle belegt; nicht pauschal frei verfügbar |
 | BOOT-/FLASH-Taste S2 | 0 | Schaltplan belegt; Hardware unverifiziert |
@@ -83,8 +83,9 @@ Der Factory-Wert `rms_current(2000)` wird nicht als sicherer Standard übernomme
 Der PDF-Schaltplan wurde nun mit PyMuPDF textuell und als gerenderte Zeichnung
 geprüft. SHA-256: `f418634b855e4834c71773e641ecfbd3dc7ba30087fb19b59675c02c39fa3262`.
 Blatt 1 trägt das Datum 26.11.2024, das Revisionsfeld ist leer; Blatt 2 ist leer.
-Das Datum ist keine verifizierte Boardrevision. Die obigen GPIO-Zuordnungen
-sind auch im Schaltplan nachvollziehbar; am gelieferten Kit bleiben sie ungeprüft.
+Das Datum ist keine verifizierte Boardrevision. Die GPIO-Zuordnungen sind
+im Schaltplan nachvollziehbar; für OLED besteht der unten dokumentierte
+Widerspruch zum Pin-Diagramm. Am gelieferten Kit bleiben sie ungeprüft.
 
 - **Strommessung:** R7/R8 an BRB/BRA sind mit `120MR/1W/2012` (0,12 Ohm)
   beschriftet. Das Beispiel verwendet `R_SENSE=0.11`. R1 mit 110 mOhm liegt
@@ -106,6 +107,8 @@ sind auch im Schaltplan nachvollziehbar; am gelieferten Kit bleiben sie ungeprü
 - **Display:** P2 Pin 1=GND, 2=VDD33, 3=SCL/GPIO21, 4=SDA/GPIO22.
   Der OLED-Controller selbst ist nicht im Schaltplan enthalten. SSD1306 64x32
   bleibt durch Factory-Code belegt, Adresse und tatsächliches Modul bleiben offen.
+  Das offizielle Pin-Diagramm vertauscht SDA/SCL gegenüber diesem Schaltplan;
+  keine der beiden Varianten wird vor Hardwareprüfung als Firmwareprofil aktiviert.
 - **Encoder:** MT6816 ist als U4 mit SPI eingezeichnet. Bestückung, Magnet,
   mechanischer Bezug und Eignung als Referenz bleiben Hardwareprüfpunkte.
 - **Startverhalten:** GPIO2/EN ist ein Boot-Strapping-Pin. Im Plan ist kein
@@ -176,3 +179,83 @@ heißen die 120-mOhm-Wicklungs-Shunts **R7/R8**; **RW1/RW2** sind dort die
 Referenzbezeichner werden zur Vermeidung einer falschen Bauteilzuordnung ausdrücklich
 festgehalten. R9=1 kOhm und MT6816/SPI stimmen mit dem eigenen Schaltplanabgleich
 überein. Bestückung und Motordaten bleiben vor der Inbetriebnahme zu verifizieren.
+
+## Abgleich mit dem offiziellen Pin-Diagramm
+
+Erneut geprüft am 17.12.2026 gegen das vom Benutzer beschriebene Diagramm und
+[image/image1.jpg](https://github.com/Xinyuan-LilyGO/T-Motor/blob/a867ce9fb0b56c491e3272ae722d607ec00b9259/image/image1.jpg)
+sowie [image/image2.jpg](https://github.com/Xinyuan-LilyGO/T-Motor/blob/a867ce9fb0b56c491e3272ae722d607ec00b9259/image/image2.jpg)
+im Hersteller-Repository. Beide Bilder wurden visuell geprüft, der MCU-Ausschnitt
+im Schaltplan nochmals vergrößert kontrolliert.
+
+| Benutzerangabe | Abgleich mit dem Schaltplan |
+| --- | --- |
+| UART RX26 / TX27 | Bestätigt aus ESP32-Sicht: RX an PDN_UART, TX über R9 |
+| Interner Motor STEP23 / DIR18 / ENABLE2 | Bestätigt; EN ist aktiv-low |
+| Externer STEP25 / DIR32 / ENABLE33 | Bestätigt als ESP32-Netze IN_STEP/IN_DIR/IN_ENA hinter der Eingangsschaltung; keine direkten internen Motorleitungen |
+| OLED SDA21 / SCL22 | So in beiden Herstellerbildern; **Schaltplan, README und Factory-Code nennen SDA22 / SCL21** |
+| B1 GPIO36 / B2 GPIO34 / B3 GPIO35 | Bestätigt als KEY1 / KEY2 / KEY3 |
+| MT6816 CS15 / SCK14 / MISO12 / MOSI13 | Bestätigt; für Version 1 nur dokumentiert |
+
+Der OLED-Widerspruch ist kein Schreibfehler der Benutzerangabe. Ohne Nachweis
+der tatsächlich gelieferten Boardrevision lässt sich nicht entscheiden, ob
+Bildbeschriftung, Schaltplan oder Platinenrevision abweichen. Vor Anschluss bei
+spannungsloser Platine die P2-Signale gegen die ESP32-Netze prüfen; anschließend
+mit bestätigter Versorgung/Pinbelegung einen I²C-Scan durchführen. Keine automatische
+Vertauschung der Pins und keine Freigabe allein aufgrund einer üblichen ESP32-Belegung.
+
+## DIP-Schalter, UART-Adresse und Microsteps
+
+Quelle: [TMC2209-Datenblatt Rev. 1.09](https://www.analog.com/media/en/technical-documentation/data-sheets/TMC2209_datasheet_rev1.09.pdf),
+Abschnitt 3.4 (S. 14), GCONF (S. 23), CHOPCONF/MRES (S. 33).
+
+| MS2 | MS1 | Microsteps pro Vollschritt bei Pin-Auswahl | UART-Adresse |
+| --- | --- | --- | --- |
+| LOW | LOW | 8 | 0 |
+| LOW | HIGH | 32 | 1 |
+| HIGH | LOW | 64 | 2 |
+| HIGH | HIGH | 16 | 3 |
+
+Im Schaltplan ziehen RW1/RW2 die Signale nach VDD33; geschlossene SW1-Kontakte
+ziehen sie nach GND. Daher entsprechen offene Kontakte HIGH und geschlossene
+Kontakte LOW. Die gezeichneten Schieberpositionen im Pin-Diagramm dürfen nicht
+ungeprüft in eine ON/OFF-Tabelle übernommen werden: Die Grafik stellt 1/16 mit
+beiden Schiebern zur ON-Seite dar, während zwei elektrisch geschlossene
+GND-Kontakte laut Schaltplan und Datenblatt 1/8 ergeben. Schalternummern,
+ON-Beschriftung und elektrische Pegel am gelieferten Board abgleichen.
+
+**UART kann die Microstep-Voreinstellung überschreiben:**
+`GCONF.mstep_reg_select=1` wählt `CHOPCONF.MRES` statt MS1/MS2.
+`GCONF.pdn_disable=1` deaktiviert die PDN-Eingangsfunktion für UART-Betrieb.
+Die UART-Adresse bleibt von den MS1/MS2-Pegeln abhängig; das Umschalten auf MRES
+ändert diese Adresse nicht. Interpolation auf 256 interne Mikroschritte ändert
+nicht die für einen Vollschritt notwendige Zahl externer STEP-Impulse.
+
+Für die spätere Implementierung:
+
+1. Motor deaktiviert halten, UART-Adresse über 0..3 ermitteln und eindeutige
+   Antwort mit IOIN.VERSION/IFCNT prüfen. Keine Adresse 0 fest voraussetzen.
+2. Mit TMCStepper v0.7.3 sind `pdn_disable(true)`, `mstep_reg_select(true)` und
+   beispielsweise `microsteps(16)` vorhanden. Dies ist eine geplante Sequenz,
+   keine bereits implementierte oder hardwaregetestete Initialisierung.
+3. GCONF und CHOPCONF über UART zurücklesen und erwartete Bits/MRES sowie
+   erfolgreiche Schreibzugriffe prüfen; bei Fehler keine Motorfreigabe.
+   Für 1/16 gilt MRES=4 und 160 STEP-Impulse pro 10 Vollschritte.
+4. Nach Treiberreset die Konfiguration erneut herstellen und prüfen. Ein Reset
+   während einer Fahrt bleibt ein Positionsfehler, keine automatische Fortsetzung.
+   Keine OTP-Programmierung. DIP-Schalter während des Betriebs nicht umstellen.
+5. Änderungen der Auflösung nur im Stillstand mit konsistenter Umrechnung
+   der Treiberposition; die Futterlogik verwendet die generische Bewegungsschnittstelle.
+
+API-Fundstellen: [TMCStepper.h](https://github.com/teemuatlut/TMCStepper/blob/v0.7.3/src/TMCStepper.h),
+[GCONF.cpp](https://github.com/teemuatlut/TMCStepper/blob/v0.7.3/src/source/GCONF.cpp),
+[CHOPCONF.cpp](https://github.com/teemuatlut/TMCStepper/blob/v0.7.3/src/source/CHOPCONF.cpp).
+
+## MT6816: ausdrücklich außerhalb der ersten Firmwareversion
+
+CS15/SCK14/MISO12/MOSI13 bleiben dokumentiert und sind am Board belegt;
+sie werden nicht als freie Erweiterungsanschlüsse verplant. Version 1 enthält
+keinen Encoder-Treiber, keine automatische Referenzierung und keine behauptete
+Rotorpositionsbestätigung. Eine spätere Integration soll als optionaler
+Positionsrückmeldungs-Adapter im generischen Motorbereich erfolgen. Die
+Futterzustandsmaschine bleibt unabhängig von SPI und dem konkreten Encodertyp.
