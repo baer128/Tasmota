@@ -1,6 +1,6 @@
 # Hardware- und Upstream-Audit — Phase 1, vorläufig
 
-Stand: 17.12.2026. **Nicht abgeschlossen; keine Hardwarefreigabe.**
+Stand: 17.12.2026. **Dokumentenabgleich durchgeführt; keine Hardwarefreigabe.**
 Repository-Aufbau und Prüfstand: [project-status.md](project-status.md).
 
 ## Softwarebasis und belegte Stepper-API
@@ -63,7 +63,7 @@ und Prüfung der gelieferten Platine bestätigt.
 | NEXT / ENTER / MENU | 36 / 34 / 35 | Quelle belegt; Hardware unverifiziert |
 | MT6816 CS / SCLK / MISO / MOSI | 15 / 14 / 12 / 13 | Quelle belegt; Bestückung/Funktion unverifiziert |
 | Externe STEP / DIR / EN-Eingänge | 25 / 32 / 33 | Quelle belegt; nicht pauschal frei verfügbar |
-| BOOT-/FLASH-Taste | offen | Beschaltung/Bootverhalten unverifiziert |
+| BOOT-/FLASH-Taste S2 | 0 | Schaltplan belegt; Hardware unverifiziert |
 
 Der Hersteller beschreibt einen klassischen ESP32, keinen ESP32-S3.
 Das Factory-Beispiel verwendet `U8G2_SSD1306_64X32_1F_F_HW_I2C`.
@@ -76,14 +76,45 @@ Logik- und Motorversorgung. Das Factory-Beispiel setzt die UART-Adresse auf
 `0b00`; der neuere Test scannt alle vier Adressen. Adresse nicht fest annehmen:
 MS1/MS2 prüfen und Kommunikation über `IOIN.VERSION=0x21` und `IFCNT` validieren.
 Der Factory-Wert `rms_current(2000)` wird nicht als sicherer Standard übernommen.
-`R_SENSE=0.11` ist bislang nur aus dem Beispiel belegt.
+`R_SENSE=0.11` widerspricht den im Schaltplan bezeichneten Wicklungs-Shunts (siehe unten).
 
-Der PDF-Schaltplan konnte in der ersten Recherche nicht inhaltlich ausgewertet
-werden: Der Webzugriff schlug fehl, ein lokaler PDF-Auswerter war nicht verfügbar.
-Versorgungspfad, zulässige Spannungen des Gesamtboards, Pull-Widerstände,
-Steckerbelegung, BOOT-Beschaltung und Revisionsangabe sind deshalb ausdrücklich
-offen. 12 V sind die Projektvorgabe für die Motorversorgung, keine pauschale
-Freigabe sämtlicher Boardanschlüsse. Keine Pinbelegung wurde in Firmware aktiviert.
+### Schaltplanabgleich vom 17.12.2026
+
+Der PDF-Schaltplan wurde nun mit PyMuPDF textuell und als gerenderte Zeichnung
+geprüft. SHA-256: `f418634b855e4834c71773e641ecfbd3dc7ba30087fb19b59675c02c39fa3262`.
+Blatt 1 trägt das Datum 26.11.2024, das Revisionsfeld ist leer; Blatt 2 ist leer.
+Das Datum ist keine verifizierte Boardrevision. Die obigen GPIO-Zuordnungen
+sind auch im Schaltplan nachvollziehbar; am gelieferten Kit bleiben sie ungeprüft.
+
+- **Strommessung:** R7/R8 an BRB/BRA sind mit `120MR/1W/2012` (0,12 Ohm)
+  beschriftet. Das Beispiel verwendet `R_SENSE=0.11`. R1 mit 110 mOhm liegt
+  im Versorgungsteil und ist nicht einer dieser beiden Wicklungs-Shunts.
+  Tatsächliche Bestückung vor Freigabe des Motorstroms prüfen; kein stilles
+  Übernehmen des Beispielwertes und kein voreingestellter 2-A-Betrieb.
+- **UART:** GPIO26 an PDN_UART, GPIO27 über R9=1 kOhm. R12=20 kOhm zieht
+  PDN_UART gegen Masse. MS1/MS2 besitzen je 100-kOhm-Pull-ups und SW1 nach GND.
+  Die reale Schalterstellung bestimmt die Adresse; Diagnose muss sie feststellen.
+- **Versorgung:** P1 Pin 1 führt über D2 (SS24) zu +VM; Pin 2 ist GND.
+  U1 (RY8310) erzeugt VDD33, das auch TMC2209 VCC_IO versorgt.
+  P1 Pin 3=COM, 4=OUT_ENA, 5=OUT_STEP, 6=OUT_DIR.
+  Die externen Signale sind über Optokoppler/MOSFET-Schaltungen angebunden.
+  Zulässigen Eingangsspannungsbereich und Steckerausrichtung vor Anschluss
+  an der realen Platine verifizieren; Bauteilspannungen allein sind keine Freigabe.
+- **Tasten:** S2 schaltet GPIO0 nach GND (BOOT); S1 ESP32_EN nach GND (Reset).
+  KEY1/2/3 auf GPIO36/34/35 besitzen externe 100-kOhm-Pull-ups und 100-nF-
+  Kondensatoren. Für die spätere Tasmota-Zuordnung keine internen Pull-ups annehmen.
+- **Display:** P2 Pin 1=GND, 2=VDD33, 3=SCL/GPIO21, 4=SDA/GPIO22.
+  Der OLED-Controller selbst ist nicht im Schaltplan enthalten. SSD1306 64x32
+  bleibt durch Factory-Code belegt, Adresse und tatsächliches Modul bleiben offen.
+- **Encoder:** MT6816 ist als U4 mit SPI eingezeichnet. Bestückung, Magnet,
+  mechanischer Bezug und Eignung als Referenz bleiben Hardwareprüfpunkte.
+- **Startverhalten:** GPIO2/EN ist ein Boot-Strapping-Pin. Im Plan ist kein
+  eindeutiger externer EN-Pull-up eingezeichnet. Ein deaktivierter Motor während
+  Reset/Boot darf daher nicht allein softwareseitig zugesichert werden.
+
+**Ergebnis:** Dokumentenbasierter Pin-/Schaltplanabgleich erledigt. Hardwarefreigabe
+bleibt gesperrt. Der Basisbuild erhält keine Motor-GPIO-Zuordnung und wird nicht
+geflasht. Die offenen Hardwarepunkte verhindern nicht das reine Kompilieren.
 
 ## Abhängigkeiten und Integrationsrisiken
 

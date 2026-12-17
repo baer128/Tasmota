@@ -6,8 +6,8 @@ Stand: 17.12.2026 (Europe/Berlin).
 
 | Eintrag | Wert |
 | --- | --- |
-| Fork / `origin` | https://github.com/baer128/Tasmota.git |
-| Upstream / `upstream` | https://github.com/arendst/Tasmota.git |
+| Fork / `origin` | git@github.com:baer128/Tasmota.git |
+| Upstream / `upstream` | git@github.com:arendst/Tasmota.git |
 | Ausgangsrelease | `v16.1.0` |
 | Release-Commit | `49905cfbc4cc3a364041187801b81fe2a50e0ab0` |
 | Entwicklungsbranch | `feature/tmc2209-fish-feeder` |
@@ -111,3 +111,16 @@ Keine Tokens in Remote-URLs oder Projektdateien schreiben.
 Vor einer Veröffentlichung die aktuellen Upstream-Regeln erneut prüfen.
 `CONTRIBUTING.md` der Ausgangsversion wurde gelesen; es ersetzt diese spätere
 Prüfung nicht. Lizenz und Copyright-Vermerke wurden nicht verändert.
+
+## Fortschritt nach GitHub-Einrichtung
+
+SSH-Authentifizierung als `baer128` und lesender Zugriff auf beide Remotes sind
+bestätigt. GitLens und GitHub Pull Requests sind aktiviert; die Browser-Anmeldung
+in VS Codium ist erfolgt. Kein Push. Die oben beschriebenen anfänglichen
+Authentifizierungs-/Werkzeugbeschränkungen sind historische Einrichtungsschritte.
+
+Der dokumentenbasierte Schaltplanabgleich ist durchgeführt (siehe Audit).
+Motorstrom-Sense-Widerstand und Boot-Enable-Verhalten benötigen reale Prüfung.
+Der vorhandene PlatformIO-Starter unter `~/.platformio/penv/bin/pio` scheitert
+mit `ModuleNotFoundError: platformio`. Eine getrennte Python-Umgebung unter
+`~/.local/share/tasmota-build-venv` enthält PlatformIO Core 6.1.19.
