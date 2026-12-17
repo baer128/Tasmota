@@ -14,10 +14,11 @@ Stand: 17.12.2026 (Europe/Berlin).
 | Lokaler Basisbranch | `main`, auf dem unveränderten Release-Commit |
 | Remote-Standardbranch des Forks | `development`; nicht verändert |
 
-Der Benutzer hat die Fork-URL angegeben. Die öffentliche GitHub-API bestätigt
-`fork=true` und `parent.full_name=arendst/Tasmota`; `git ls-remote` bestätigt
-Lesezugriff. Authentifizierter Schreibzugriff wurde nicht geprüft. Es wurde
-nichts gepusht und kein Remote-Branch verändert.
+Der Benutzer hat die Fork-URL angegeben; GitHub bestätigt die Fork-Zuordnung.
+SSH-Authentifizierung als `baer128` und lesender Zugriff auf beide Repositories
+sind erfolgreich geprüft. GitLens und GitHub Pull Requests sind aktiviert,
+die Browser-Anmeldung in VS Codium ist erfolgt. Kein Push; Schreibrechte wurden
+nicht durch einen Push getestet. Kein Remote-Branch wurde verändert.
 
 `git ls-remote upstream refs/tags/v16.1.0` und der lokal geladene Tag ergeben
 denselben oben genannten Commit. Die Release-API meldet `draft=false` und
@@ -65,18 +66,16 @@ ist mit `git log -1` und `git status` sichtbar. Ein Push ist nicht autorisiert.
 ## Prüfstand und Voraussetzungen
 
 - Release-Commit, Fork-Zuordnung, Remotes und Branch-Basis überprüft.
-- Erhalt der beiden vorhandenen Dateien per SHA-256 überprüft.
-- `git diff --cached --check` meldet ausschließlich die bereits vorhandenen
-  doppelten Leerzeichen für Markdown-Zeilenumbrüche in der unverändert
-  übernommenen Handlungsanweisung (Zeilen 3 und 26). Die neu verfassten
-  Dokumente und der README-Zusatz bestehen die Prüfung ohne Meldung.
-- Keine Firmware kompiliert, geflasht oder auf Hardware getestet.
-- `pio`, `platformio` und `gh` wurden im Shell-Pfad nicht gefunden. Das beweist
-  nicht, dass keine isolierte PlatformIO-Installation einer Editor-Erweiterung existiert.
-- Öffentlicher HTTPS-Lesezugriff funktioniert ohne Anmeldung. Ein späterer Push
-  benötigt GitHub-Authentifizierung; diese ist für die lokale Einrichtung unnötig.
-- Phase 1 ist noch offen: insbesondere Schaltplan, reale Boardrevision und
-  Hardwareabgleich. Phase 2 (Basisbuild) wurde noch nicht begonnen.
+- Originale Handlungsanweisung und Editor-Empfehlungen per SHA-256 erhalten.
+- Der Dokumentationscommit enthält zwei bereits vorhandene Markdown-Zeilenumbrüche
+  mit doppelten Leerzeichen in der Handlungsanweisung (Zeilen 3 und 26).
+- Dokumentenbasierter Schaltplanabgleich erledigt; reales Board, Motor und
+  Display noch nicht geprüft. Keine Hardwarefreigabe.
+- Phase 2: eigener Release- und Debug-Basisbuild erfolgreich kompiliert.
+  Ergebnis und Werkzeugversionen stehen in [build.md](build.md).
+- Keine Firmware geflasht, keine Hardwaretests, kein eigener Stepper-Code.
+- Der zuvor vorhandene PIO-Starter war defekt. Eine getrennte CLI-Umgebung steht
+  unter `~/.local/share/tasmota-build-venv`; die Plattform erfordert Core 6.2.0.
 
 Für die Einrichtung verwendete lokale Autorenidentität und Commit-Prüfung:
 
@@ -90,37 +89,28 @@ git diff --cached --stat
 git commit -m "docs: initialize T-Motor fish feeder project audit"
 ```
 
-Vor einem später gewünschten Push kann die GitHub-CLI installiert und mit
-`gh auth login --hostname github.com --git-protocol https --web` angemeldet
-werden. Anschließend `gh auth setup-git` und `gh auth status` verwenden.
-Alternativ einen bereits eingerichteten Git-Credential-Manager verwenden.
+GitHub ist bereits per SSH und in VS Codium angemeldet. Für einen später
+freigegebenen Push ist keine zusätzliche GitHub-CLI-Anmeldung nötig.
 Keine Tokens in Remote-URLs oder Projektdateien schreiben.
 
 ## Nächste Schritte
 
-1. Hersteller-Schaltplan auswerten; Boardrevision, Versorgung, GPIOs, UART,
-   OLED, BOOT-Taste und Erweiterungsanschlüsse abgleichen. Unsicherheiten im
-   Audit explizit offenhalten, bis die tatsächliche Hardware geprüft wurde.
-2. Audit und Integrationsentscheidung abschließen. TMCStepper und eine
-   nicht blockierende STEP-Erzeugung gegen die Release-Toolchain prüfen.
-3. PlatformIO verfügbar machen und einen minimalen ESP32-Basisbuild mit den
-   benötigten Tasmota-Funktionen erstellen; Flashlayout, OTA und Größe prüfen.
-4. Erst danach das separate generische Stepper-Modul schrittweise entwickeln.
-   Futterlogik und 20-Kammer-CAD folgen getrennt gemäß Handlungsanweisung.
+1. Build-Ergebnisse liegen vor; vor einem Release Safeboot reproduzierbar festlegen
+   und die Laufzeitfunktionen auf realer Hardware prüfen.
+2. Die in [architecture.md](architecture.md) festgelegten Bibliothekskandidaten
+   isoliert gegen diese Toolchain kompilieren und Ressourcenbelegung untersuchen.
+3. Hardwarepunkte aus dem Audit abarbeiten; bis dahin keine Motorfreigabe.
+4. Generischen Stepper und unabhängige Futterzustandsmaschine gemäß Architektur
+   in kleinen, getesteten Schritten entwickeln; 20-Kammer-CAD getrennt prüfen.
 
-Vor einer Veröffentlichung die aktuellen Upstream-Regeln erneut prüfen.
-`CONTRIBUTING.md` der Ausgangsversion wurde gelesen; es ersetzt diese spätere
-Prüfung nicht. Lizenz und Copyright-Vermerke wurden nicht verändert.
+Vor Veröffentlichung aktuelle Upstream-Regeln erneut prüfen. Lizenz und
+Copyright-Vermerke bleiben unverändert. Kein Push ohne Benutzerfreigabe.
 
-## Fortschritt nach GitHub-Einrichtung
+## Lokaler Entwicklungsstand nach dem Basisbuild
 
-SSH-Authentifizierung als `baer128` und lesender Zugriff auf beide Remotes sind
-bestätigt. GitLens und GitHub Pull Requests sind aktiviert; die Browser-Anmeldung
-in VS Codium ist erfolgt. Kein Push. Die oben beschriebenen anfänglichen
-Authentifizierungs-/Werkzeugbeschränkungen sind historische Einrichtungsschritte.
-
-Der dokumentenbasierte Schaltplanabgleich ist durchgeführt (siehe Audit).
-Motorstrom-Sense-Widerstand und Boot-Enable-Verhalten benötigen reale Prüfung.
-Der vorhandene PlatformIO-Starter unter `~/.platformio/penv/bin/pio` scheitert
-mit `ModuleNotFoundError: platformio`. Eine getrennte Python-Umgebung unter
-`~/.local/share/tasmota-build-venv` enthält PlatformIO Core 6.1.19.
+Schaltplanabgleich: Commit `d5b3a0e`. Danach eigene Build-Overrides, getrennte
+CLI-/Core-Umgebung, zentrale Sense-Konstante 0,12 Ohm und Architektur ergänzt.
+Release und Debug sind erfolgreich; genaue Zahlen und Artefaktprüfsummen siehe
+[build.md](build.md) und [build-results.json](build-results.json).
+Nächster Software-Schritt ist der isolierte TMCStepper-/FastAccelStepper-
+Kompatibilitätstest. Kein Motorcode, kein Motorstrom und keine Flash-Freigabe.

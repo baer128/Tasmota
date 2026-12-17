@@ -1,0 +1,86 @@
+# Architekturentscheidung und Integrationsgrenzen
+
+Stand: 17.12.2026. Entwurf, noch keine implementierte Motor-/Fütterungslogik.
+
+## Generischer Stepper (C++)
+
+Ein eigener nativer Tasmota-Treiber bindet UART-Konfiguration und eine asynchrone
+STEP-Engine an. Er kennt keine Kammern, Fütterungszeiten oder Leerzustände.
+Tasmotas Command-Dispatcher, Web-Hooks, GPIO-Zuordnung und Statusausgabe werden
+wiederverwendet; der bestehende A4988-Treiber bleibt unverändert.
+
+Kandidaten für den isolierten Kompatibilitätstest (nicht bereits eingebunden):
+
+| Bibliothek | Tag | Commit |
+| --- | --- | --- |
+| TMCStepper | v0.7.3 | c425c40f0adfa24c1c21ce7d6428bcffc2c921ae |
+| FastAccelStepper | v0.34.0 | 8f0b9232f4ae6b2a97fdf019f24b273667db8400 |
+
+Quellen: [TMCStepper](https://github.com/teemuatlut/TMCStepper/tree/v0.7.3),
+[FastAccelStepper](https://github.com/gin66/FastAccelStepper/tree/v0.34.0).
+Diese Tags sind eine reproduzierbare Testauswahl, keine Kompatibilitätszusage.
+Der Kompatibilitätstest folgt erst nach dem erfolgreichen Tasmota-Basisbuild.
+
+- Interne Position und Fahrtziele in ganzzahligen STEP-Impulsen/Mikroschritten;
+  keine stillschweigende Rundung von Vollschritt-Äquivalenten.
+- Bei 200 Vollschritten und 1/16-Mikroschritten entsprechen 10 Vollschritte
+  genau 160 Impulsen, die halbe Kammerteilung 80 Impulsen.
+- Geschwindigkeit in Impulsen/s, Beschleunigung in Impulsen/s² intern;
+  Benutzeroberfläche muss ihre Einheit explizit anzeigen und umrechnen.
+- Genau ein Auftrag gleichzeitig, eindeutige Auftragskennung und Abschlussereignis.
+  Ein Abschluss bestätigt die Pulsausgabe, nicht die tatsächliche Rotorposition.
+- Stop, Zeitüberschreitung und UART-Fehler machen eine laufende Fahrt fehlerhaft.
+  Der übergeordnete Nutzer erhält ein Ereignis statt eines vorzeitigen Erfolgs.
+- Mikroschrittauflösung und relevante Konfiguration dürfen während einer Fahrt
+  nicht verändert werden. Stromgrenzen erfordern Motor- und Shunt-Verifikation.
+- UART-Diagnose läuft mit begrenzten Zeitbudgets außerhalb des STEP-Pfades.
+  Kommunikationsprüfung muss Versionskennung und erfolgreiche Schreibzugriffe
+  berücksichtigen; eine Nullantwort ist kein gültiger Nachweis.
+- Hardware-Ressourcen der STEP-Engine (RMT/MCPWM/PCNT, Interrupts und Tasks)
+  explizit prüfen. Der Basisbuild deaktiviert IR/WS2812, garantiert aber dadurch
+  allein noch keine Konfliktfreiheit.
+
+Die vorgeschlagenen `Stepper*`-Befehle sind noch keine freigegebene API.
+Namenskollisionen, Fehlerformat und Persistenzschnittstelle werden vor der
+Implementierung am festgelegten Release geprüft.
+
+## Futterautomat (separates C++-Modul)
+
+Die Zustandsmaschine wird als hardwareunabhängiger C++-Teil mit einem kleinen
+Stepper-Adapter entworfen. So lassen sich Slotwechsel, Fehler und Resetfälle
+ohne Berry-Laufzeit und ohne ESP32 testen. Berry bleibt im Basisbuild verfügbar,
+ist aber keine zweite Instanz der Fütterungslogik.
+
+MQTT, Web, Taste und lokale Timer erzeugen dieselben Ereignisse. Alle Sperren
+werden zentral geprüft: leer, Nachfüllmodus, laufende Fahrt, Positionsunsicherheit
+und für zeitgesteuerte Aktionen ungültige Uhrzeit. Die Zustandsmaschine fordert
+160 Impulse bei 1/16 an; nur sie kennt die 20-Kammer-Geometrie.
+
+Persistenzentwurf: vor jeder Bewegung einen ausstehenden Auftrag dauerhaft
+festhalten, nach Abschluss den Folgezustand atomar sichern. Beim Start mit
+ausstehendem Auftrag keine Wiederholung; Position als unsicher behandeln.
+Versionskennung, Prüfsumme, Power-loss-Verhalten und Flashverschleiß müssen
+an der gewählten Tasmota-Speicherschnittstelle geprüft werden. Keine STEP-weiten
+Flashschreibzugriffe und keine Annahme, dass verzögertes Speichern resetfest ist.
+
+Doppelte MQTT-Nachrichten benötigen eine definierte Auftragskennung und
+Deduplizierung. Zwei gleiche nackte `Feed 1`-Nachrichten können nicht sicher als
+Wiederholung oder als zwei absichtliche Fütterungen unterschieden werden.
+Das endgültige Protokoll muss dies lösen; retained Bewegungsbefehle werden
+nicht unterstützt. Lokale Timer benötigen einen persistenten Zeitfensterbezug.
+
+Nachfüllen besitzt expliziten Eintritt, kontrollierte Schritte und bewusste
+Abschlussbestätigung. Mechanisches Abdecken/Entfernen des Auswurfs bleibt Teil
+der Bedienprozedur, nicht eine behauptete Softwaregarantie.
+
+## Freigabestufen
+
+1. Dokumentenabgleich und Basisbuild: keine Motorzuordnung, kein Flashen.
+2. Isolierter Bibliotheksbuild: APIs und Ressourcen prüfen, keine automatische Fahrt.
+3. Hardware-Inbetriebnahme: Revision, Spannungen, EN bei Reset, Shunts, Motor,
+   UART und Display nachweisen; dann kontrollierter Bewegungsprototyp.
+4. Simulierte Zustandsmaschine und 20-Kammer-CAD, danach Integration und reale Tests.
+
+Das Fehlen eines verifizierten Positionssensors bleibt eine ausdrückliche Grenze.
+MT6816-Unterstützung ist eine spätere Option nach Prüfung von Magnet/Bestückung
+und mechanischem Bezug; sie wird nicht stillschweigend vorausgesetzt.

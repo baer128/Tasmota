@@ -1,0 +1,2 @@
+# Required by Tasmota platform-espressif32 2026.12.50.
+platformio==6.2.0

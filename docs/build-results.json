@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-17",
+  "upstream_commit": "49905cfbc4cc3a364041187801b81fe2a50e0ab0",
+  "platformio": "6.2.0",
+  "python": "3.14.10",
+  "platform": "2026.12.50",
+  "framework": "3.3.12+sha.e9beae0f",
+  "compiler": "15.3.0+20261030",
+  "results": {
+    "tmotor-base": {
+      "status": "SUCCESS",
+      "flash_used_bytes": 1395962,
+      "static_ram_bytes": 60316
+    },
+    "tmotor-base-debug": {
+      "status": "SUCCESS",
+      "flash_used_bytes": 1562442,
+      "static_ram_bytes": 60924
+    }
+  },
+  "app_partition_bytes": 2949120,
+  "artifacts": {
+    "build_output/firmware/tmotor-base-debug.bin": {
+      "size_bytes": 1563008,
+      "sha256": "ec7559af6c30026843fe40297953e935edc6a5176856acba474c611049756495"
+    },
+    "build_output/firmware/tmotor-base-debug.factory.bin": {
+      "size_bytes": 2480512,
+      "sha256": "1964e4180445d27c51a890d7ed83e8fc52956e1728b28430d3be6991f567bb17"
+    },
+    "build_output/firmware/tmotor-base.bin": {
+      "size_bytes": 1396528,
+      "sha256": "ec07f5b020b23340506d6cf1fcaf537d7329f6489b96ec1e897e4f6c1a8e4177"
+    },
+    "build_output/firmware/tmotor-base.factory.bin": {
+      "size_bytes": 2314032,
+      "sha256": "9b965b19cca0c86842fe31d9116ce4a78f49f100e43b805e4968e84d4d213d08"
+    },
+    "variants/tasmota/tasmota32-safeboot.bin": {
+      "size_bytes": 798976,
+      "sha256": "22c7984df5a56ce961ecab3050165994bfe2e21122967b28f0a2b7c8a48b4e66"
+    }
+  },
+  "hardware_tested": false,
+  "notes": [
+    "Final run used incremental compilation/cache; initial full builds emitted __STDC_WANT_LIB_EXT1__ redefinition warnings.",
+    "Factory images include upstream-downloaded safeboot; not a fully source-pinned release."
+  ]
+}

@@ -130,8 +130,9 @@ geflasht. Die offenen Hardwarepunkte verhindern nicht das reine Kompilieren.
 - Der Release verweist in `platformio_tasmota32.ini` auf Tasmotas
   `platform-espressif32`-Paket `2026.12.50`. Das Hersteller-Beispielprojekt ist
   keine austauschbare Tasmota-Buildkonfiguration.
-- Exakte TMCStepper-/FastAccelStepper-Versionen sind noch nicht ausgewählt oder
-  integriert. Vor dem Prototyp kompatible Versionen/Commits festschreiben.
+- Reproduzierbare TMCStepper-/FastAccelStepper-Testversionen sind in
+  [architecture.md](architecture.md) festgelegt; noch nicht integriert oder
+  als kompatibel bestätigt.
 
 ## Minimaler Build-Plan und Abnahme
 
@@ -145,9 +146,10 @@ geflasht. Die offenen Hardwarepunkte verhindern nicht das reine Kompilieren.
 4. Anschließend isolierter UART-/Bewegungsprototyp mit gesperrtem Motor bis
    zur bestätigten Pinbelegung und konservativ geprüften Stromkonfiguration.
 
-Phase 1 ist erst abgeschlossen, wenn Quellen-/Schaltplanabgleich, Unsicherheiten,
-Versionsauswahl und Integrationsentscheidung ausreichend dokumentiert sind.
-Ein Build-Plan liegt vor; es gibt noch keinen erfolgreichen Projektbuild.
+Der dokumentenbasierte Teil von Phase 1 liegt nun vor: Schaltplanabgleich,
+Unsicherheiten, Testversionsauswahl und Integrationsentscheidung sind dokumentiert.
+Phase 2 darf als reiner Build ohne Motorzuordnung beginnen. Bibliothekskompatibilität
+und reale Hardware bleiben gesonderte Freigabepunkte.
 Hardwaretests und mechanische Freigabe bleiben nachgelagerte Schritte.
 
 ## Mechanische Vorgabe
@@ -159,3 +161,18 @@ Das frühere 16-Kammer-/12/13-Schritt-Schema ist verworfen. CAD, Toleranzanalyse
 Parkphasen-Einrichtung und Nachfüllmechanik sind noch nicht umgesetzt oder geprüft.
 Ohne verifizierte Positionsrückmeldung bleibt die Position nach einer
 unterbrochenen Fahrt unsicher; ausgegebene STEP-Impulse beweisen keine Bewegung.
+
+## Vom Benutzer bestätigte Arbeitsannahme
+
+Am 17.12.2026 wurde 0,12 Ohm ausdrücklich als vorläufiger Wert freigegeben.
+`include/tmotor_hardware.h` hält ihn zentral als `TMOTOR_R_SENSE_OHM`;
+für andere Boardrevisionen kann er dort oder per Build-Define geändert werden.
+Noch kein Treiber verwendet ihn und es ist kein Motorstrom voreingestellt.
+Die Stromberechnung muss später genau diese zentrale Konstante verwenden.
+
+Die unabhängige Rückmeldung nennt RW1/RW2 als Shunts. Im oben fixierten PDF
+heißen die 120-mOhm-Wicklungs-Shunts **R7/R8**; **RW1/RW2** sind dort die
+100-kOhm-Pull-ups an MS1/MS2. Der Zahlenwert wird übernommen, die abweichenden
+Referenzbezeichner werden zur Vermeidung einer falschen Bauteilzuordnung ausdrücklich
+festgehalten. R9=1 kOhm und MT6816/SPI stimmen mit dem eigenen Schaltplanabgleich
+überein. Bestückung und Motordaten bleiben vor der Inbetriebnahme zu verifizieren.

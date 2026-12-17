@@ -19,6 +19,10 @@ successful hardware tests are claimed. See [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
 Project documentation: [current status and setup](docs/project-status.md),
 [hardware and upstream audit](docs/hardware-and-upstream-audit.md), and
 [project instructions](Codex_Handlungsanweisung_Tasmota_Fischfutterautomat.md).
+The project has separate [release/debug base-build environments](docs/build.md)
+and a documented [module architecture](docs/architecture.md). Build with
+`./tools/build-tmotor.sh -e tmotor-base` after the documented setup. Hardware
+validation and a verified motor specification are still required before flashing.
 The upstream documentation follows below; its features and installation links
 do not establish compatibility of this custom project with the T-Motor hardware.
 

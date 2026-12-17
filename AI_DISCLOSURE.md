@@ -8,7 +8,9 @@ and a planned 20-chamber aquarium fish feeder.
 OpenAI ChatGPT and Codex have assisted with reading the project instructions,
 reviewing upstream source code and manufacturer documentation, proposing the
 architecture, setting up the local Git repository, and writing project
-documentation. Repository checks use Git, file hashes, and source comparisons.
+documentation, preparing isolated PlatformIO build environments, selecting
+compile-time features, and analyzing build results. Repository checks use Git,
+file hashes, source comparisons, and generated preprocessor definitions.
 No custom motor or feeder implementation has been added at this stage.
 
 Future use may include code generation and test development. This disclosure
@@ -20,12 +22,15 @@ must be updated to reflect actual work and verification as it occurs.
   against the downloaded commit. This is not a claim of signature verification.
 - Original project instructions and editor recommendations were preserved and
   checked with SHA-256 hashes.
-- Original Tasmota drivers, libraries, build configuration, license and author
-  notices are unchanged by this setup work.
-- No firmware compilation, automated functional tests, flashing, or hardware
-  tests have been performed for this project.
+- Original Tasmota drivers, libraries, upstream build files, license and author
+  notices are unchanged. Project-owned override files select the base-build
+  features; a central header records the provisional 0.12-ohm sense resistance.
+- Base firmware compilation has been performed; exact release/debug results
+  and limitations are recorded in `docs/build.md`. No automated motor/feeder
+  functional tests, flashing, or hardware tests have been performed.
 - Board revision, electrical details, mechanical tolerances, and actual motor
-  behavior still require verification. The hardware audit is incomplete.
+  behavior still require verification. The manufacturer schematic has been
+  inspected, but the delivered board has not been verified.
 - AI-produced analysis can contain errors. No completed independent human review
   is claimed.
 
