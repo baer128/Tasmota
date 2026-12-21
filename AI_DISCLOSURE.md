@@ -1,6 +1,6 @@
 # AI-assisted development disclosure
 
-Status: 2026-12-17. This is an unofficial fork of Tasmota for LILYGO T-Motor
+Status: 2026-12-21. This is an unofficial fork of Tasmota for LILYGO T-Motor
 and a planned 20-chamber aquarium fish feeder.
 
 ## Tools and work performed
@@ -11,7 +11,9 @@ architecture, setting up the local Git repository, and writing project
 documentation, preparing isolated PlatformIO build environments, selecting
 compile-time features, and analyzing build results. Repository checks use Git,
 file hashes, source comparisons, and generated preprocessor definitions.
-No custom motor or feeder implementation has been added at this stage.
+A compile/link-only probe for TMCStepper and FastAccelStepper has been added,
+with pinned dependencies and source-based resource analysis. The probe has no
+runtime entry through Tasmota. No operational motor driver or feeder logic exists.
 
 Future use may include code generation and test development. This disclosure
 must be updated to reflect actual work and verification as it occurs.
@@ -28,6 +30,9 @@ must be updated to reflect actual work and verification as it occurs.
 - Base firmware compilation has been performed; exact release/debug results
   and limitations are recorded in `docs/build.md`. No automated motor/feeder
   functional tests, flashing, or hardware tests have been performed.
+- The isolated compatibility build links the retained API probe successfully;
+  evidence and resource-allocation limitations are in `docs/stepper-compatibility.md`.
+  Compilation is not a test of motion, UART communication or runtime coexistence.
 - Board revision, electrical details, mechanical tolerances, and actual motor
   behavior still require verification. The manufacturer schematic has been
   inspected, but the delivered board has not been verified.

@@ -1,6 +1,6 @@
 # Architekturentscheidung und Integrationsgrenzen
 
-Stand: 17.12.2026. Entwurf, noch keine implementierte Motor-/Fütterungslogik.
+Stand: 21.12.2026. Entwurf, noch keine implementierte Motor-/Fütterungslogik.
 
 ## Generischer Stepper (C++)
 
@@ -9,7 +9,7 @@ STEP-Engine an. Er kennt keine Kammern, Fütterungszeiten oder Leerzustände.
 Tasmotas Command-Dispatcher, Web-Hooks, GPIO-Zuordnung und Statusausgabe werden
 wiederverwendet; der bestehende A4988-Treiber bleibt unverändert.
 
-Kandidaten für den isolierten Kompatibilitätstest (nicht bereits eingebunden):
+Bibliotheken im isolierten Kompatibilitäts-Environment (nicht im Basisbuild):
 
 | Bibliothek | Tag | Commit |
 | --- | --- | --- |
@@ -18,8 +18,10 @@ Kandidaten für den isolierten Kompatibilitätstest (nicht bereits eingebunden):
 
 Quellen: [TMCStepper](https://github.com/teemuatlut/TMCStepper/tree/v0.7.3),
 [FastAccelStepper](https://github.com/gin66/FastAccelStepper/tree/v0.34.0).
-Diese Tags sind eine reproduzierbare Testauswahl, keine Kompatibilitätszusage.
-Der Kompatibilitätstest folgt erst nach dem erfolgreichen Tasmota-Basisbuild.
+Der Compile-/Link-Test ist erfolgreich. Ressourcenbefunde und verbleibende
+Laufzeitgrenzen stehen in [stepper-compatibility.md](stepper-compatibility.md).
+Insbesondere UART-Erschöpfung und RMT-/Task-Allokationsfehler müssen vor einer
+produktiven Integration abgesichert werden. Keine Hardware-Kompatibilitätszusage.
 
 - Interne Position und Fahrtziele in ganzzahligen STEP-Impulsen/Mikroschritten;
   keine stillschweigende Rundung von Vollschritt-Äquivalenten.

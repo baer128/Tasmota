@@ -3,6 +3,10 @@
 Dieser Build enthält noch keinen eigenen Motor- oder Futterautomaten-Treiber.
 Kein Flashen vor Hardwareabgleich und Prüfung des EN-Signals bei Reset/Boot.
 
+Der zusätzliche Compile-/Link-Test `tmotor-compat` ist separat in
+[stepper-compatibility.md](stepper-compatibility.md) beschrieben. Er verändert
+die Feature-Auswahl der Basis-Environments nicht.
+
 ## Einrichtung und Befehle
 
 Python 3.14 wurde auf dem Entwicklungsrechner verwendet. PlatformIO Core 6.2.0

@@ -1,6 +1,6 @@
 # Projektstand: LILYGO T-Motor / Fischfutterautomat
 
-Stand: 17.12.2026 (Europe/Berlin).
+Stand: 21.12.2026 (Europe/Berlin).
 
 ## Repository und Ausgangsbasis
 
@@ -73,7 +73,9 @@ ist mit `git log -1` und `git status` sichtbar. Ein Push ist nicht autorisiert.
   Display noch nicht geprüft. Keine Hardwarefreigabe.
 - Phase 2: eigener Release- und Debug-Basisbuild erfolgreich kompiliert.
   Ergebnis und Werkzeugversionen stehen in [build.md](build.md).
-- Keine Firmware geflasht, keine Hardwaretests, kein eigener Stepper-Code.
+- Phase 3 begonnen: isolierte TMCStepper-/FastAccelStepper-API-Probe kompiliert
+  und gelinkt; noch kein bedienbarer Stepper-Treiber. Keine Firmware geflasht,
+  keine Hardwaretests.
 - Der zuvor vorhandene PIO-Starter war defekt. Eine getrennte CLI-Umgebung steht
   unter `~/.local/share/tasmota-build-venv`; die Plattform erfordert Core 6.2.0.
 
@@ -97,8 +99,8 @@ Keine Tokens in Remote-URLs oder Projektdateien schreiben.
 
 1. Build-Ergebnisse liegen vor; vor einem Release Safeboot reproduzierbar festlegen
    und die Laufzeitfunktionen auf realer Hardware prüfen.
-2. Die in [architecture.md](architecture.md) festgelegten Bibliothekskandidaten
-   isoliert gegen diese Toolchain kompilieren und Ressourcenbelegung untersuchen.
+2. Nach dem erfolgreichen isolierten Bibliotheksbuild den generischen Adapter
+   entwerfen; UART-Erschöpfung und RMT-/Task-Allokationsfehler zuerst absichern.
 3. Hardwarepunkte aus dem Audit abarbeiten; bis dahin keine Motorfreigabe.
 4. Generischen Stepper und unabhängige Futterzustandsmaschine gemäß Architektur
    in kleinen, getesteten Schritten entwickeln; 20-Kammer-CAD getrennt prüfen.
@@ -112,8 +114,9 @@ Schaltplanabgleich: Commit `d5b3a0e`. Danach eigene Build-Overrides, getrennte
 CLI-/Core-Umgebung, zentrale Sense-Konstante 0,12 Ohm und Architektur ergänzt.
 Release und Debug sind erfolgreich; genaue Zahlen und Artefaktprüfsummen siehe
 [build.md](build.md) und [build-results.json](build-results.json).
-Nächster Software-Schritt ist der isolierte TMCStepper-/FastAccelStepper-
-Kompatibilitätstest. Kein Motorcode, kein Motorstrom und keine Flash-Freigabe.
+Der anschließend durchgeführte TMCStepper-/FastAccelStepper-Kompatibilitätstest
+ist in [stepper-compatibility.md](stepper-compatibility.md) dokumentiert.
+Kein bedienbarer Motortreiber, kein Motorstrom und keine Flash-Freigabe.
 
 ## Ergänzung: Pin-Diagramm und DIP-Schalter
 
