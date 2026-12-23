@@ -100,7 +100,9 @@ Pulsmessungen, Stop-/Resettests oder Tests unter WLAN-, MQTT- und OTA-Last.
 Motorstrom, reales Board, EN bei Boot, DIP-Adresse und OLED-Pinwiderspruch bleiben
 offen. MT6816 bleibt dokumentiert, aber unimplementiert.
 
-Als Nächstes den generischen Adapter mit explizitem Lebensdauer-, Ressourcen-
-und Fehlerkonzept entwickeln. Eine Bewegung bleibt bis zur Hardwareprüfung
-gesperrt. Die Futterzustandsmaschine bleibt ein separates Modul; weder
-Kammerzählung noch Zeitplanung gehören in den Motortreiber.
+Der anschließend entwickelte [Adapterkern](stepper-adapter.md) enthält
+Lebensdauer-, Ressourcen- und Fehlerverträge mit Hosttests. Das reale
+Hardware-Backend steht weiterhin aus; die obigen Bibliotheksprobleme bleiben
+offen. Eine Bewegung bleibt bis zur Hardwareprüfung gesperrt.
+Die Futterzustandsmaschine bleibt ein separates Modul; weder Kammerzählung
+noch Zeitplanung gehören in den Motortreiber.

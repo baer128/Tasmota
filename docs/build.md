@@ -7,6 +7,10 @@ Der zusätzliche Compile-/Link-Test `tmotor-compat` ist separat in
 [stepper-compatibility.md](stepper-compatibility.md) beschrieben. Er verändert
 die Feature-Auswahl der Basis-Environments nicht.
 
+Der gesperrte Adapter-Prototyp wird mit
+`./tools/build-tmotor.sh -e tasmota32-tmotor-stepper` gebaut; siehe
+[stepper-adapter.md](stepper-adapter.md). Hosttests: `./tools/test-stepper.sh`.
+
 ## Einrichtung und Befehle
 
 Python 3.14 wurde auf dem Entwicklungsrechner verwendet. PlatformIO Core 6.2.0

@@ -1,6 +1,6 @@
 # AI-assisted development disclosure
 
-Status: 2026-12-21. This is an unofficial fork of Tasmota for LILYGO T-Motor
+Status: 2026-12-23. This is an unofficial fork of Tasmota for LILYGO T-Motor
 and a planned 20-chamber aquarium fish feeder.
 
 ## Tools and work performed
@@ -15,8 +15,10 @@ A compile/link-only probe for TMCStepper and FastAccelStepper has been added,
 with pinned dependencies and source-based resource analysis. The probe has no
 runtime entry through Tasmota. No operational motor driver or feeder logic exists.
 
-Future use may include code generation and test development. This disclosure
-must be updated to reflect actual work and verification as it occurs.
+AI assistance now also includes a portable generic stepper controller, a backend
+interface, locked Tasmota diagnostic handlers, and host tests with injected faults.
+No actual ESP32 motor backend is installed. This disclosure must be updated as
+implementation and verification proceed.
 
 ## Verification limits
 
@@ -28,8 +30,10 @@ must be updated to reflect actual work and verification as it occurs.
   notices are unchanged. Project-owned override files select the base-build
   features; a central header records the provisional 0.12-ohm sense resistance.
 - Base firmware compilation has been performed; exact release/debug results
-  and limitations are recorded in `docs/build.md`. No automated motor/feeder
-  functional tests, flashing, or hardware tests have been performed.
+  and limitations are recorded in `docs/build.md`. Controller and command-handler
+  host tests use fake hardware and UndefinedBehaviorSanitizer; they do not test
+  actual motor behavior, Tasmota networking or the future feeder. See
+  `docs/stepper-adapter.md`. No flashing or hardware tests have been performed.
 - The isolated compatibility build links the retained API probe successfully;
   evidence and resource-allocation limitations are in `docs/stepper-compatibility.md`.
   Compilation is not a test of motion, UART communication or runtime coexistence.

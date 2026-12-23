@@ -11,9 +11,8 @@ This is not an official Tasmota release.
 **AI-Assisted Development**
 
 This project uses OpenAI ChatGPT and Codex assistance for source review, software
-design, repository setup, and documentation. Future custom extensions may also
-use AI-assisted code generation and testing support. Maintainer review and
-validation are required before release; neither completed human review nor
+design, repository setup, documentation, custom code generation and host tests.
+Maintainer review and validation are required before release; neither completed human review nor
 successful hardware tests are claimed. See [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
 
 Project documentation: [current status and setup](docs/project-status.md),
@@ -23,6 +22,9 @@ The project has separate [release/debug base-build environments](docs/build.md)
 and a documented [module architecture](docs/architecture.md). Build with
 `./tools/build-tmotor.sh -e tmotor-base` after the documented setup. Hardware
 validation and a verified motor specification are still required before flashing.
+The [generic stepper prototype](docs/stepper-adapter.md) adds host-tested control
+logic and locked diagnostics; it has no live hardware backend. Run its tests
+with `./tools/test-stepper.sh`.
 The upstream documentation follows below; its features and installation links
 do not establish compatibility of this custom project with the T-Motor hardware.
 

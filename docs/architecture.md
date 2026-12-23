@@ -1,10 +1,10 @@
 # Architekturentscheidung und Integrationsgrenzen
 
-Stand: 21.12.2026. Entwurf, noch keine implementierte Motor-/Fütterungslogik.
+Stand: 23.12.2026. Adapterkern hostgetestet; Hardware-Backend und Fütterungslogik fehlen.
 
 ## Generischer Stepper (C++)
 
-Ein eigener nativer Tasmota-Treiber bindet UART-Konfiguration und eine asynchrone
+Ziel: Ein eigener nativer Tasmota-Treiber bindet UART-Konfiguration und eine asynchrone
 STEP-Engine an. Er kennt keine Kammern, Fütterungszeiten oder Leerzustände.
 Tasmotas Command-Dispatcher, Web-Hooks, GPIO-Zuordnung und Statusausgabe werden
 wiederverwendet; der bestehende A4988-Treiber bleibt unverändert.
@@ -42,9 +42,10 @@ produktiven Integration abgesichert werden. Keine Hardware-Kompatibilitätszusag
   explizit prüfen. Der Basisbuild deaktiviert IR/WS2812, garantiert aber dadurch
   allein noch keine Konfliktfreiheit.
 
-Die vorgeschlagenen `Stepper*`-Befehle sind noch keine freigegebene API.
-Namenskollisionen, Fehlerformat und Persistenzschnittstelle werden vor der
-Implementierung am festgelegten Release geprüft.
+Die Namen `StepperStatus`, `StepperMove` und `StepperStop` sind am festgelegten
+Release kollisionsfrei und als gesperrte Diagnose implementiert. Die produktive
+Bewegungs-API, Persistenz und Hardwareanbindung sind noch offen. Aktueller
+Implementierungsstand: [stepper-adapter.md](stepper-adapter.md).
 
 ## Futterautomat (separates C++-Modul)
 

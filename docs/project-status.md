@@ -1,6 +1,6 @@
 # Projektstand: LILYGO T-Motor / Fischfutterautomat
 
-Stand: 21.12.2026 (Europe/Berlin).
+Stand: 23.12.2026 (Europe/Berlin).
 
 ## Repository und Ausgangsbasis
 
@@ -74,8 +74,8 @@ ist mit `git log -1` und `git status` sichtbar. Ein Push ist nicht autorisiert.
 - Phase 2: eigener Release- und Debug-Basisbuild erfolgreich kompiliert.
   Ergebnis und Werkzeugversionen stehen in [build.md](build.md).
 - Phase 3 begonnen: isolierte TMCStepper-/FastAccelStepper-API-Probe kompiliert
-  und gelinkt; noch kein bedienbarer Stepper-Treiber. Keine Firmware geflasht,
-  keine Hardwaretests.
+  und gelinkt; inzwischen Adapterkern und gesperrte Diagnose hostgetestet.
+  Noch kein aktives Hardware-Backend. Keine Firmware geflasht, keine Hardwaretests.
 - Der zuvor vorhandene PIO-Starter war defekt. Eine getrennte CLI-Umgebung steht
   unter `~/.local/share/tasmota-build-venv`; die Plattform erfordert Core 6.2.0.
 
@@ -99,8 +99,8 @@ Keine Tokens in Remote-URLs oder Projektdateien schreiben.
 
 1. Build-Ergebnisse liegen vor; vor einem Release Safeboot reproduzierbar festlegen
    und die Laufzeitfunktionen auf realer Hardware prüfen.
-2. Nach dem erfolgreichen isolierten Bibliotheksbuild den generischen Adapter
-   entwerfen; UART-Erschöpfung und RMT-/Task-Allokationsfehler zuerst absichern.
+2. Nach dem hostgetesteten Adapterkern das echte Hardware-Backend umsetzen;
+   UART-Erschöpfung und RMT-/Task-Allokationsfehler sind weiterhin abzusichern.
 3. Hardwarepunkte aus dem Audit abarbeiten; bis dahin keine Motorfreigabe.
 4. Generischen Stepper und unabhängige Futterzustandsmaschine gemäß Architektur
    in kleinen, getesteten Schritten entwickeln; 20-Kammer-CAD getrennt prüfen.
@@ -127,3 +127,17 @@ DIP-Pegeltabelle, Microstep-Override via UART, fortbestehende UART-Adresswahl
 und Reset-Verhalten sind im Hardware-Audit beschrieben. MT6816 bleibt außerhalb
 von Version 1, spätere optionale Integration ist in der Architektur berücksichtigt.
 Nur Dokumentation geändert; keine neue Firmware oder GPIO-Konfiguration.
+
+## Phase 3: Adapterkern und gesperrte Diagnose
+
+Portabler generischer Steuerungskern mit Ressourcen-/Fehlerverträgen,
+Initialisierung, Busy, Stop, Timeout, Positionsunsicherheit und Abschlussereignissen
+implementiert. Hosttests prüfen simulierte Fehlerfälle und die neuen Tasmota-
+Command-Handler. Das Environment `tasmota32-tmotor-stepper` bietet gesperrte
+`StepperStatus`/`StepperMove`/`StepperStop`-Diagnose. Es gibt noch kein reales
+Hardware-Backend und keine per Befehl aufhebbare Bewegungssperre.
+Details und verbleibende Schritte: [stepper-adapter.md](stepper-adapter.md).
+Hosttests mit UBSan sowie finaler Prototyp- und Basisbuild sind erfolgreich;
+der Basisbuild enthält die neue Diagnose nicht. Prüfsummen und Größen siehe
+[stepper-adapter-results.json](stepper-adapter-results.json).
+Phase 3 ist damit fortgeschritten, aber noch nicht abgeschlossen.
