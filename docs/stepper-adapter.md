@@ -1,6 +1,8 @@
 # Generischer Stepper: gesperrter Prototyp
 
-Stand: 23.12.2026. Zweiter Software-Teilschritt von Phase 3. Noch keine
+Historischer Stand dieses Teilschritts: 23.12.2026. Der anschließende Stand mit
+realem, gesperrtem Diagnosebackend ist in [tmotor-hardware-backend.md](tmotor-hardware-backend.md)
+beschrieben. Zweiter Software-Teilschritt von Phase 3. Noch keine
 Motorfreigabe und noch kein aktives TMC2209-/FastAccelStepper-Hardware-Backend.
 
 ## Implementiert

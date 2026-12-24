@@ -11,6 +11,11 @@ Der gesperrte Adapter-Prototyp wird mit
 `./tools/build-tmotor.sh -e tasmota32-tmotor-stepper` gebaut; siehe
 [stepper-adapter.md](stepper-adapter.md). Hosttests: `./tools/test-stepper.sh`.
 
+Das echte, weiterhin bewegungsgesperrte Diagnosebackend wird mit
+`./tools/build-tmotor.sh -e tasmota32-tmotor-hwtest` gebaut. Voraussetzungen und
+Grenzen stehen in [tmotor-hardware-backend.md](tmotor-hardware-backend.md).
+Es verwendet unverändert dasselbe Board-/Partitions-/Safeboot-Layout.
+
 ## Einrichtung und Befehle
 
 Python 3.14 wurde auf dem Entwicklungsrechner verwendet. PlatformIO Core 6.2.0

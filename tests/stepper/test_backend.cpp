@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#define USE_TMOTOR_BACKEND
+#define USE_GENERIC_STEPPER
+#define ESP32
+#include "fakes/sdk.h"
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+#include <cstdarg>
+fake::State fake::state;
+#include "../../tasmota/tmotor_backend.cpp"
+#define PROGMEM
+#define PSTR(x) x
+constexpr uint32_t FUNC_COMMAND=1,FUNC_ACTIVE=2,GPIO_NONE=0;
+struct { char* data; size_t data_len; } XdrvMailbox;
+bool pin_conflict=false;
+uint32_t GetPin(uint32_t) { return pin_conflict?1:GPIO_NONE; }
+char response[1024];
+void Response_P(const char* fmt,...) { va_list ap;va_start(ap,fmt);vsnprintf(response,sizeof(response),fmt,ap);va_end(ap); }
+bool DecodeCommand(const char*,void (* const*)(void)) {return false;}
+#include "../../tasmota/tasmota_xdrv_driver/xdrv_125_generic_stepper.ino"
+using generic_stepper::Error;
+void reset() { fake::state=fake::State{}; }
+void noMotion() {
+  assert(fake::state.en_low==0 && fake::state.transmissions==0 && fake::state.enabled==0);
+}
+void cleaned() {
+  assert(!fake::state.installed[1] && !fake::state.installed[2]);
+  assert(!fake::state.channel && !fake::state.encoder);
+  assert(fake::state.registry.claim(2,3,0,true));
+  assert(fake::state.registry.release(2,true));
+  noMotion();
+}
+int main() {
+  {
+    reset(); tmotor::HardwareBackend b;
+    assert(fake::state.calls.empty());
+    assert(b.release() && fake::state.calls.empty());
+    assert(b.reserveUart(generic_stepper::Config{})==Error::HardwareLocked);
+    assert(b.verifyDriver(generic_stepper::Config{})==Error::HardwareLocked);
+    assert(b.reservePulseEngine(generic_stepper::Config{})==Error::EngineUnavailable);
+    generic_stepper::Controller locked(&b,false);
+    assert(locked.initialize(generic_stepper::Config{})==Error::HardwareLocked);
+    assert(b.diagnose(0,false).error==Error::HardwareLocked);
+    assert(b.diagnose(4,true).error==Error::HardwareLocked);
+    assert(!b.start(160)); assert(fake::state.calls.empty());
+  }
+  for(uint8_t a=0;a<4;++a) {
+    reset(); fake::state.address=a; fake::state.regs[6] |= a<<2;
+    tmotor::HardwareBackend b;
+    const auto d=b.diagnose(a,true);
+    assert(d.error==Error::InvalidConfig); // Specifically current-range policy, no auto increase.
+    assert(d.communication && d.registers && d.current_write_ack && d.engine_checked && d.cleanup);
+    assert(d.current.irun==6 && d.current.ihold==2 && !d.current.stealthchop_range);
+    assert(d.uart_port==2);
+    assert(d.ifcnt==2); // Four writes across 255 -> 0.
+    assert((d.gconf&0xc7)==0xc0 && (d.chopconf&15)==0);
+    assert(((d.chopconf>>24)&15)==4 && (d.chopconf&(1U<<17)));
+    assert(fake::state.regs[0x10]==0x10602);
+    assert(std::find(fake::state.read_regs.begin(),fake::state.read_regs.end(),0x10)==fake::state.read_regs.end());
+    assert(!b.start(-160)); cleaned();
+    assert(fake::state.gpio[2]==1);
+    assert(b.release()); // Idempotent, EN remains high.
+  }
+  {
+    reset(); fake::state.installed[2]=true; tmotor::HardwareBackend b;
+    auto d=b.diagnose(0,true);
+    assert(d.uart_port==1 && d.cleanup && d.registers);
+    assert(fake::state.installed[2] && !fake::state.installed[1]); noMotion();
+  }
+  for(const char* api : {"uart_driver_install","uart_param_config","uart_set_pin","uart_write_bytes",
+                         "uart_wait_tx_done","uart_flush_input","uart_read_bytes",
+                         "rmt_new_tx_channel","rmt_new_copy_encoder"}) {
+    reset(); fake::state.fail=api; tmotor::HardwareBackend b;
+    auto d=b.diagnose(0,true);
+    assert(d.error!=Error::None && d.cleanup);
+    cleaned();
+  }
+  {
+    reset(); fake::state.fail="uart_driver_install"; fake::state.foreign_install=true;
+    tmotor::HardwareBackend b;
+    assert(b.diagnose(0,true).error==Error::CleanupFailed);
+    assert(fake::state.installed[2]);
+    assert(std::find(fake::state.calls.begin(),fake::state.calls.end(),"uart_driver_delete")==fake::state.calls.end());
+    fake::state.installed[2]=false; // Foreign owner removes its own driver.
+    fake::state.fail.clear(); assert(b.release()); cleaned();
+  }
+  for(const char* api : {"gpio_set_level","gpio_set_direction"}) {
+    reset(); fake::state.fail=api; tmotor::HardwareBackend b;
+    assert(b.diagnose(0,true).error==Error::CleanupFailed);
+    assert(fake::state.writes==0); noMotion();
+  }
+  for(const char* api : {"uart_driver_delete","rmt_del_encoder","rmt_del_channel","gpio_reset_pin"}) {
+    reset(); fake::state.fail=api; tmotor::HardwareBackend b;
+    auto d=b.diagnose(0,true);
+    assert(d.error==Error::CleanupFailed && !d.cleanup);
+    if(!strcmp(api,"rmt_del_encoder")) assert(fake::state.encoder && fake::state.channel);
+    if(!strcmp(api,"rmt_del_channel")) assert(!fake::state.encoder && fake::state.channel);
+    if(!strcmp(api,"uart_driver_delete")) assert(fake::state.installed[2]);
+    if(!strcmp(api,"gpio_reset_pin")) assert(!fake::state.registry.claim(2,3,0,true));
+    auto count=fake::state.calls.size();
+    assert(b.diagnose(0,true).error==Error::CleanupFailed);
+    assert(fake::state.calls.size()==count); // No allocation on dirty ownership.
+    fake::state.fail.clear(); assert(b.release()); cleaned();
+  }
+  for(int fault=0;fault<6;++fault) {
+    reset();
+    if(fault==0)fake::state.bad_crc=true;
+    if(fault==1)fake::state.wrong_master=true;
+    if(fault==2)fake::state.drop_write=true;
+    if(fault==3)fake::state.bad_gconf=true;
+    if(fault==4)fake::state.regs[6]=0x20000001;
+    if(fault==5)fake::state.regs[0x6f]=4;
+    tmotor::HardwareBackend b;
+    auto d=b.diagnose(0,true);
+    assert(!d.registers && !d.engine_checked && d.cleanup); cleaned();
+  }
+  {
+    reset(); fake::state.regs[6]=0x21000000; tmotor::HardwareBackend b;
+    assert(!b.diagnose(0,true).communication && fake::state.writes==0); cleaned();
+  }
+  {
+    reset(); tmotor::HardwareBackend b;
+    assert(!b.diagnose(1,true).communication && fake::state.writes==0); cleaned();
+  }
+  {
+    reset(); fake::state.installed[1]=fake::state.installed[2]=true;
+    tmotor::HardwareBackend b;
+    assert(b.diagnose(0,true).error==Error::UartUnavailable);
+    assert(fake::state.installed[1] && fake::state.installed[2]);
+    assert(std::find(fake::state.calls.begin(),fake::state.calls.end(),"uart_driver_delete")==fake::state.calls.end());
+    noMotion();
+  }
+  {
+    reset(); fake::state.force_en_low=true; tmotor::HardwareBackend b;
+    assert(b.diagnose(0,true).error==Error::CleanupFailed);
+    assert(fake::state.writes==0); noMotion();
+  }
+  {
+    reset(); CmndStepperStatus(); assert(strstr(response,"\"HardwareBackend\":true"));
+    for(const char* text : {"","0","4 CONFIRM_POWER_WIRING_EN","0 CONFIRM_POWER_WIRING_EN extra"}) {
+      XdrvMailbox.data=const_cast<char*>(text); XdrvMailbox.data_len=strlen(text);
+      CmndStepperHardwareTest(); assert(strstr(response,"ExplicitConfirmationRequired"));
+    }
+    assert(fake::state.calls.empty());
+    const char* text="0 CONFIRM_POWER_WIRING_EN";
+    XdrvMailbox.data=const_cast<char*>(text); XdrvMailbox.data_len=strlen(text);
+    pin_conflict=true; CmndStepperHardwareTest(); assert(strstr(response,"PinConflict"));
+    assert(fake::state.calls.empty());
+    pin_conflict=false; CmndStepperHardwareTest();
+    assert(strstr(response,"NotSupported_WriteOnly") && strstr(response,"\"HardwareLocked\":true"));
+    assert(strstr(response,"\"IRUN\":6") && strstr(response,"\"IHOLD\":2")); cleaned();
+    CmndStepperMove(); noMotion();
+  }
+  for(unsigned i=0;i<160;++i) {
+    auto ticks=tmotor::pulsePeriod(i,160,1000,1000);
+    assert(ticks>=1000 && ticks<=32767);
+    assert(ticks==tmotor::pulsePeriod(159-i,160,1000,1000));
+  }
+  assert(tmotor::pulsePeriod(0,160,1,1)==0);
+  assert(tmotor::pulsePeriod(0,257,1000,1000)==0);
+  puts("PASS: real backend with injected SDK faults, wire replies, IF count wrap, register mismatch, cleanup, EN lock, explicit command, bounded RMT preparation");
+}

@@ -1,6 +1,6 @@
 # AI-assisted development disclosure
 
-Status: 2026-12-23. This is an unofficial fork of Tasmota for LILYGO T-Motor
+Status: 2026-12-24. This is an unofficial fork of Tasmota for LILYGO T-Motor
 and a planned 20-chamber aquarium fish feeder.
 
 ## Tools and work performed
@@ -17,8 +17,11 @@ runtime entry through Tasmota. No operational motor driver or feeder logic exist
 
 AI assistance now also includes a portable generic stepper controller, a backend
 interface, locked Tasmota diagnostic handlers, and host tests with injected faults.
-No actual ESP32 motor backend is installed. This disclosure must be updated as
-implementation and verification proceed.
+The dedicated hardware-test environment now includes a real ESP-IDF UART/RMT
+backend and TMCStepper register writes, with motion permanently locked. AI work
+also includes current quantization/range checks, direct UART response validation,
+a shared UART ownership extension to TasmotaSerial, and SDK fault-injection tests.
+No physical diagnostic or motor test has been executed.
 
 ## Verification limits
 
@@ -26,14 +29,18 @@ implementation and verification proceed.
   against the downloaded commit. This is not a claim of signature verification.
 - Original project instructions and editor recommendations were preserved and
   checked with SHA-256 hashes.
-- Original Tasmota drivers, libraries, upstream build files, license and author
-  notices are unchanged. Project-owned override files select the base-build
+- Original Tasmota device drivers, core, upstream build files, license and author
+  notices are unchanged. The TasmotaSerial helper library now has a documented
+  UART ownership/exhaustion fix (`docs/uart-leases.md`); it is no longer an
+  unchanged upstream dependency. Project-owned override files select the base-build
   features; a central header records the provisional 0.12-ohm sense resistance.
 - Base firmware compilation has been performed; exact release/debug results
   and limitations are recorded in `docs/build.md`. Controller and command-handler
   host tests use fake hardware and UndefinedBehaviorSanitizer; they do not test
   actual motor behavior, Tasmota networking or the future feeder. See
-  `docs/stepper-adapter.md`. No flashing or hardware tests have been performed.
+  `docs/stepper-adapter.md` and `docs/tmotor-hardware-backend.md`. The latter tests
+  actual backend code with SDK substitutes; they cannot establish electrical
+  behavior. No flashing or hardware tests have been performed.
 - The isolated compatibility build links the retained API probe successfully;
   evidence and resource-allocation limitations are in `docs/stepper-compatibility.md`.
   Compilation is not a test of motion, UART communication or runtime coexistence.

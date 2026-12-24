@@ -23,8 +23,9 @@ and a documented [module architecture](docs/architecture.md). Build with
 `./tools/build-tmotor.sh -e tmotor-base` after the documented setup. Hardware
 validation and a verified motor specification are still required before flashing.
 The [generic stepper prototype](docs/stepper-adapter.md) adds host-tested control
-logic and locked diagnostics; it has no live hardware backend. Run its tests
-with `./tools/test-stepper.sh`.
+logic and locked diagnostics. The [T-Motor hardware backend](docs/tmotor-hardware-backend.md)
+adds explicitly invoked UART/register and RMT-allocation checks; motor output
+remains locked. Run host tests with `./tools/test-stepper.sh`.
 The upstream documentation follows below; its features and installation links
 do not establish compatibility of this custom project with the T-Motor hardware.
 

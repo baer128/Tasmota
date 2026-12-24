@@ -1,6 +1,6 @@
 # Projektstand: LILYGO T-Motor / Fischfutterautomat
 
-Stand: 23.12.2026 (Europe/Berlin).
+Stand: 24.12.2026 (Europe/Berlin).
 
 ## Repository und Ausgangsbasis
 
@@ -75,7 +75,8 @@ ist mit `git log -1` und `git status` sichtbar. Ein Push ist nicht autorisiert.
   Ergebnis und Werkzeugversionen stehen in [build.md](build.md).
 - Phase 3 begonnen: isolierte TMCStepper-/FastAccelStepper-API-Probe kompiliert
   und gelinkt; inzwischen Adapterkern und gesperrte Diagnose hostgetestet.
-  Noch kein aktives Hardware-Backend. Keine Firmware geflasht, keine Hardwaretests.
+  Jetzt echtes UART-/Register-/RMT-Diagnosebackend im separaten Hardwaretest-Build.
+  Motorstrom und Bewegung bleiben gesperrt. Keine Firmware geflasht, keine Hardwaretests.
 - Der zuvor vorhandene PIO-Starter war defekt. Eine getrennte CLI-Umgebung steht
   unter `~/.local/share/tasmota-build-venv`; die Plattform erfordert Core 6.2.0.
 
@@ -99,8 +100,8 @@ Keine Tokens in Remote-URLs oder Projektdateien schreiben.
 
 1. Build-Ergebnisse liegen vor; vor einem Release Safeboot reproduzierbar festlegen
    und die Laufzeitfunktionen auf realer Hardware prüfen.
-2. Nach dem hostgetesteten Adapterkern das echte Hardware-Backend umsetzen;
-   UART-Erschöpfung und RMT-/Task-Allokationsfehler sind weiterhin abzusichern.
+2. Das implementierte Diagnosebackend am freigegebenen Board prüfen. Den bei
+   200 mA festgestellten StealthChop-Strombereich vor jeder Motorfreigabe klären.
 3. Hardwarepunkte aus dem Audit abarbeiten; bis dahin keine Motorfreigabe.
 4. Generischen Stepper und unabhängige Futterzustandsmaschine gemäß Architektur
    in kleinen, getesteten Schritten entwickeln; 20-Kammer-CAD getrennt prüfen.
@@ -128,7 +129,7 @@ und Reset-Verhalten sind im Hardware-Audit beschrieben. MT6816 bleibt außerhalb
 von Version 1, spätere optionale Integration ist in der Architektur berücksichtigt.
 Nur Dokumentation geändert; keine neue Firmware oder GPIO-Konfiguration.
 
-## Phase 3: Adapterkern und gesperrte Diagnose
+## Phase 3: Adapterkern und gesperrte Diagnose (23.12.2026)
 
 Portabler generischer Steuerungskern mit Ressourcen-/Fehlerverträgen,
 Initialisierung, Busy, Stop, Timeout, Positionsunsicherheit und Abschlussereignissen
@@ -141,3 +142,25 @@ Hosttests mit UBSan sowie finaler Prototyp- und Basisbuild sind erfolgreich;
 der Basisbuild enthält die neue Diagnose nicht. Prüfsummen und Größen siehe
 [stepper-adapter-results.json](stepper-adapter-results.json).
 Phase 3 ist damit fortgeschritten, aber noch nicht abgeschlossen.
+
+## Phase 3: Hardware-Diagnosebackend (24.12.2026)
+
+Eigenes Environment `tasmota32-tmotor-hwtest`: UART26/27 mit 115200 Baud,
+gemeinsame UART1/2-Reservierung ohne Konsolenübernahme, TMCStepper-Schreibzugriffe,
+echte UART-Register-/IFCNT-Prüfung und geprüfte IDF-RMT-Allokation ohne zusätzliche
+Task. FastAccelStepper bleibt nur in der historischen Kompatibilitätsprobe.
+Die bestehende TasmotaSerial-Hilfsbibliothek wurde dafür begrenzt geändert;
+Original-Gerätetreiber, Kern, Boardprofil, Partitionierung und Safeboot bleiben erhalten.
+
+Die zentralen Testwerte 200/100 mA RMS, 16 Microsteps und 0,12 Ohm ergeben
+IRUN=6/IHOLD=2, nominal ca. 198,9/85,2 mA. IRUN=6 liegt unter dem für
+StealthChop angegebenen Bereich; keine automatische Erhöhung und keine
+Motorfreigabe. Ein eigener expliziter Diagnosetest ist vorbereitet. IHOLD_IRUN
+ist hardwareseitig nur schreibbar; IFCNT ist kein direkter Register-Rücklesebeweis.
+Details, Voraussetzungen und offene Punkte: [tmotor-hardware-backend.md](tmotor-hardware-backend.md).
+
+Prüfstand dieses Schritts: fünf Host-Testprogramme mit UBSan erfolgreich;
+Hardwaretest-Release und Basis-Regressionsbuild erfolgreich. Hardwaretest:
+1.409.458 Bytes Flash / 61.580 Bytes statisches RAM. Boardprofil, 4-MB-
+Partitionierung und Safeboot unverändert geprüft. Nachweise:
+[tmotor-hardware-backend-results.json](tmotor-hardware-backend-results.json).

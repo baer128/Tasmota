@@ -1,6 +1,9 @@
 # Isolierter Stepper-Kompatibilitätstest
 
-Stand: 21.12.2026. Teilschritt von Phase 3, noch kein bedienbarer Motortreiber.
+Historischer Prüfstand: 21.12.2026. Teilschritt von Phase 3, kein bedienbarer Motortreiber.
+Die hier beschriebenen Bibliotheksbefunde beziehen sich auf diesen Stand.
+Seit 24.12.2026 verwendet das [Hardware-Diagnosebackend](tmotor-hardware-backend.md)
+eine korrigierte gemeinsame UART-Registry und direkte IDF-RMT-Allokation.
 Der bisherige A4988-Treiber bleibt unverändert. Seine im
 [Hardware-/Upstream-Audit](hardware-and-upstream-audit.md) dokumentierte synchrone
 Pulsausgabe ohne Beschleunigungsrampe begründet die Prüfung von FastAccelStepper.

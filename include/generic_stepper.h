@@ -43,7 +43,8 @@ struct Sample {
 // start failure may have emitted pulses. sample must be a nonblocking cached
 // snapshot, including queued motion and UART/engine faults; schedule UART
 // diagnostics separately. A queued job is running even before its first pulse.
-// No backend is installed in the current firmware; these are implementation contracts.
+// The dedicated hardware-test build supplies a diagnostic backend; normal
+// Controller motion remains locked pending commissioning.
 class Backend {
  public:
   virtual ~Backend() = default;

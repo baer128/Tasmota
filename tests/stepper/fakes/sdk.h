@@ -1,0 +1,143 @@
+// Host substitutes for IO only. Tests compile the real tmotor_backend.cpp.
+#ifndef TMOTOR_FAKE_SDK_H
+#define TMOTOR_FAKE_SDK_H
+#include <stdint.h>
+#include <stddef.h>
+#include <array>
+#include <deque>
+#include <string>
+#include <vector>
+#include <algorithm>
+#include "tmotor_policy.h"
+#include "../../../lib/default/TasmotaSerial-3.7.0/src/TasmotaUartRegistry.h"
+class Stream {
+ public:
+  virtual ~Stream() = default;
+  virtual int available() = 0;
+  virtual int read() = 0;
+  virtual int peek() = 0;
+  virtual void flush() = 0;
+  virtual size_t write(uint8_t) = 0;
+};
+using esp_err_t = int;
+using uart_port_t = int;
+using gpio_num_t = int;
+constexpr int ESP_OK=0, ESP_FAIL=-1, ESP_ERR_TIMEOUT=2;
+constexpr int UART_DATA_8_BITS=8, UART_PARITY_DISABLE=0, UART_STOP_BITS_1=1;
+constexpr int UART_HW_FLOWCTRL_DISABLE=0, UART_SCLK_DEFAULT=0, UART_PIN_NO_CHANGE=-1;
+constexpr int GPIO_MODE_OUTPUT=1, RMT_CLK_SRC_DEFAULT=0;
+#define pdMS_TO_TICKS(x) (x)
+struct uart_config_t { int baud_rate, data_bits, parity, stop_bits, flow_ctrl, source_clk; };
+using rmt_channel_handle_t = void*;
+using rmt_encoder_handle_t = void*;
+struct rmt_symbol_word_t { unsigned duration0, level0, duration1, level1; };
+struct rmt_tx_channel_config_t { int gpio_num, clk_src, resolution_hz, mem_block_symbols, trans_queue_depth; };
+struct rmt_copy_encoder_config_t {};
+struct rmt_transmit_config_t { int loop_count; struct { int eot_level, queue_nonblocking; } flags; };
+namespace fake {
+struct State {
+  std::string fail;
+  std::vector<std::string> calls;
+  TasmotaUartRegistry registry;
+  bool installed[3] = {false,false,false};
+  bool channel=false, encoder=false, bad_crc=false, wrong_master=false, bad_gconf=false;
+  bool drop_write=false, force_en_low=false, foreign_install=false;
+  unsigned gpio[40] = {};
+  unsigned now=0, enabled=0, transmissions=0, en_low=0, writes=0, gconf_writes=0;
+  uint8_t address=0;
+  std::array<uint32_t,128> regs{};
+  std::vector<uint8_t> tx, read_regs;
+  std::deque<uint8_t> rx;
+  State() { regs[6]=0x21000001; regs[0x6c]=0x10000053; regs[2]=254; }
+};
+extern State state;
+inline bool ok(const char* api) { state.calls.emplace_back(api); return state.fail != api; }
+inline void receiveByte(uint8_t b) {
+  auto& s=state; s.tx.push_back(b);
+  if (s.tx.size()<4) return;
+  bool write = s.tx[2] & 0x80;
+  if (write && s.tx.size()<8) return;
+  for(uint8_t echo:s.tx) s.rx.push_back(echo);
+  uint8_t reg=s.tx[2]&0x7f;
+  if(s.tx[1]==s.address) {
+    if(write) {
+      ++s.writes;
+      if(!s.drop_write) {
+        s.regs[reg]=(uint32_t(s.tx[3])<<24)|(uint32_t(s.tx[4])<<16)|(uint32_t(s.tx[5])<<8)|s.tx[6];
+        s.regs[2]=(s.regs[2]+1)&255;
+        if(reg==0) ++s.gconf_writes;
+      }
+    } else {
+      s.read_regs.push_back(reg);
+      uint32_t v=s.regs[reg];
+      if(reg==0 && s.bad_gconf && s.gconf_writes) v ^= 16;
+      uint8_t reply[]={5,uint8_t(s.wrong_master?0:255),reg,uint8_t(v>>24),uint8_t(v>>16),uint8_t(v>>8),uint8_t(v),0};
+      reply[7]=tmotor::crc(reply,7) ^ (s.bad_crc?1:0);
+      for(uint8_t c:reply) s.rx.push_back(c);
+    }
+  }
+  s.tx.clear();
+}
+}
+inline uint32_t millis() { return fake::state.now; }
+inline int uart_driver_install(int port,int,int,int,void*,int) {
+  if(!fake::ok("uart_driver_install") || fake::state.installed[port]) {
+    if(fake::state.foreign_install) fake::state.installed[port]=true;
+    return ESP_FAIL;
+  }
+  fake::state.installed[port]=true; return ESP_OK;
+}
+inline int uart_driver_delete(int port) {
+  if(!fake::ok("uart_driver_delete")) return ESP_FAIL;
+  fake::state.installed[port]=false; return ESP_OK;
+}
+inline int uart_param_config(int,const uart_config_t* c) {
+  return fake::ok("uart_param_config") && c->baud_rate==115200 ? ESP_OK:ESP_FAIL;
+}
+inline int uart_set_pin(int,int tx,int rx,int,int) {
+  return fake::ok("uart_set_pin") && tx==27 && rx==26 ? ESP_OK:ESP_FAIL;
+}
+inline int uart_flush_input(int) { fake::state.rx.clear(); return fake::ok("uart_flush_input")?ESP_OK:ESP_FAIL; }
+inline int uart_wait_tx_done(int,int) { return fake::ok("uart_wait_tx_done")?ESP_OK:ESP_FAIL; }
+inline int uart_write_bytes(int,const void* bytes,size_t count) {
+  if(!fake::ok("uart_write_bytes")) return -1;
+  auto p=static_cast<const uint8_t*>(bytes);
+  for(size_t i=0;i<count;++i) fake::receiveByte(p[i]);
+  return int(count);
+}
+inline int uart_read_bytes(int,void* out,size_t,int) {
+  ++fake::state.now;
+  if(!fake::ok("uart_read_bytes")) return -1;
+  if(fake::state.rx.empty()) return 0;
+  *static_cast<uint8_t*>(out)=fake::state.rx.front(); fake::state.rx.pop_front(); return 1;
+}
+inline int uart_get_buffered_data_len(int,size_t* n) { *n=fake::state.rx.size(); return ESP_OK; }
+inline int gpio_set_level(int pin,int level) {
+  if(pin==2 && !level) ++fake::state.en_low;
+  if(!fake::ok("gpio_set_level")) return ESP_FAIL;
+  fake::state.gpio[pin]=level; return ESP_OK;
+}
+inline int gpio_set_direction(int,int) { return fake::ok("gpio_set_direction")?ESP_OK:ESP_FAIL; }
+inline int gpio_get_level(int pin) { return fake::state.force_en_low?0:fake::state.gpio[pin]; }
+inline int gpio_reset_pin(int) { return fake::ok("gpio_reset_pin")?ESP_OK:ESP_FAIL; }
+inline int rmt_new_tx_channel(const rmt_tx_channel_config_t*,void** p) {
+  if(!fake::ok("rmt_new_tx_channel")) return ESP_FAIL;
+  *p=&fake::state.channel; fake::state.channel=true; return ESP_OK;
+}
+inline int rmt_new_copy_encoder(const rmt_copy_encoder_config_t*,void** p) {
+  if(!fake::ok("rmt_new_copy_encoder")) return ESP_FAIL;
+  *p=&fake::state.encoder; fake::state.encoder=true; return ESP_OK;
+}
+inline int rmt_del_encoder(void*) {
+  if(!fake::ok("rmt_del_encoder")) return ESP_FAIL;
+  fake::state.encoder=false; return ESP_OK;
+}
+inline int rmt_del_channel(void*) {
+  if(!fake::ok("rmt_del_channel")) return ESP_FAIL;
+  fake::state.channel=false; return ESP_OK;
+}
+inline int rmt_enable(void*) { ++fake::state.enabled; return ESP_OK; }
+inline int rmt_disable(void*) { return fake::ok("rmt_disable")?ESP_OK:ESP_FAIL; }
+inline int rmt_transmit(void*,void*,const void*,size_t,const rmt_transmit_config_t*) { ++fake::state.transmissions; return ESP_OK; }
+inline int rmt_tx_wait_all_done(void*,int) { return ESP_OK; }
+#endif

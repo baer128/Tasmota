@@ -12,3 +12,8 @@ for test in controller commands policy uart_registry; do
     "tests/stepper/test_${test}.cpp" -o "$stepper_test_dir/$test"
   "$stepper_test_dir/$test"
 done
+"${CXX:-g++}" -std=c++11 -Wall -Wextra -Werror -pedantic \
+  -g -fsanitize=undefined -fno-sanitize-recover=all \
+  -DSTEPPER_HOST_TEST -Itests/stepper/fakes -Iinclude tasmota/generic_stepper.cpp \
+  tests/stepper/test_backend.cpp -o "$stepper_test_dir/backend"
+"$stepper_test_dir/backend"

@@ -1,6 +1,6 @@
 # Architekturentscheidung und Integrationsgrenzen
 
-Stand: 23.12.2026. Adapterkern hostgetestet; Hardware-Backend und Fütterungslogik fehlen.
+Stand: 24.12.2026. Adapterkern und reales Diagnosebackend vorhanden; Motorbetrieb gesperrt.
 
 ## Generischer Stepper (C++)
 
@@ -20,8 +20,9 @@ Quellen: [TMCStepper](https://github.com/teemuatlut/TMCStepper/tree/v0.7.3),
 [FastAccelStepper](https://github.com/gin66/FastAccelStepper/tree/v0.34.0).
 Der Compile-/Link-Test ist erfolgreich. Ressourcenbefunde und verbleibende
 Laufzeitgrenzen stehen in [stepper-compatibility.md](stepper-compatibility.md).
-Insbesondere UART-Erschöpfung und RMT-/Task-Allokationsfehler müssen vor einer
-produktiven Integration abgesichert werden. Keine Hardware-Kompatibilitätszusage.
+Der neue Diagnosepfad verwendet eine gemeinsame UART-Registry und direkt
+geprüfte IDF-RMT-Allokation ohne zusätzliche Task. FastAccelStepper ist dort nicht
+integriert. Keine Hardware-Kompatibilitätszusage; siehe [Hardware-Backend](tmotor-hardware-backend.md).
 
 - Interne Position und Fahrtziele in ganzzahligen STEP-Impulsen/Mikroschritten;
   keine stillschweigende Rundung von Vollschritt-Äquivalenten.
@@ -100,3 +101,18 @@ Microstep-Auflösung. Die spätere Initialisierung muss Adresse und Registerwert
 prüfen, bevor sie Bewegung erlaubt; Details im Hardware-Audit. Der OLED-
 Quellenwiderspruch SDA21/SCL22 versus SDA22/SCL21 bleibt bis zum Boardabgleich
 offen. Die Basisfirmware erhält dadurch keine neue GPIO-Zuordnung.
+
+## Entscheidung für den gesperrten Hardwaretest
+
+TMCStepper schreibt Register, der Adapter liest Antworten selbst über UART und
+prüft deren Rahmen/CRC sowie Sollwerte. Beim nur schreibbaren IHOLD_IRUN wird
+kein Cache als Rücklesen ausgegeben. EN=HIGH und CHOPCONF.TOFF=0 halten den
+Treiber während der expliziten Diagnose deaktiviert. GPIO2 wird beim Boot nicht
+softwareseitig umgeschaltet; sein sicherer Strapping-/Resetzustand muss vorher
+physisch nachgewiesen sein.
+
+Die STEP-Vorbereitung nutzt einen begrenzten, vorab berechneten RMT-Pulspuffer
+statt der unzureichend rückgemeldeten FastAccelStepper-Allokation. Ein
+nicht blockierender Versand ist vorbereitet, bleibt aber hinter einer festen
+Sperre. Für realen Betrieb fehlen noch die ausdrücklich freigegebene Strom-/
+Modusentscheidung, Bewegungsfreigabe und bewegungsbegleitende UART-Überwachung.
