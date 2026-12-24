@@ -70,6 +70,10 @@ class TasmotaSerial : public Stream {
 
     uint32_t getLoopReadMetric(void) const { return m_bit_follow_metric; }
 #ifdef ESP32
+    // Reserve a non-console UART for an external IDF owner. Caller must delete
+    // its driver before releasing the claim. Does not touch pins or install IO.
+    static bool claimExternalUart(uint32_t port);
+    static bool releaseExternalUart(uint32_t port);
     uint32_t getUart(void) const { return m_uart; }
     HardwareSerial *getesp32hws(void) { return TSerial; }
     int32_t setConfig(uint32_t config);

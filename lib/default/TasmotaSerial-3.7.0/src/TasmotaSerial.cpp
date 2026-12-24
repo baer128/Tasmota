@@ -45,7 +45,27 @@ TasmotaSerial *tms_obj_list[16];
 #include "driver/gpio.h"
 #include "esp_rom_gpio.h"
 
-static uint32_t tasmota_serial_uart_bitmap = 0;      // Assigned UARTs
+#include "TasmotaUartRegistry.h"
+static TasmotaUartRegistry tasmota_uart_registry;
+static portMUX_TYPE tasmota_uart_mux = portMUX_INITIALIZER_UNLOCKED;
+
+bool TasmotaSerial::claimExternalUart(uint32_t port) {
+  if (port == 0 || port >= SOC_UART_HP_NUM) return false;
+  portENTER_CRITICAL(&tasmota_uart_mux);
+  const uint32_t installed = uart_is_driver_installed(uart_port_t(port)) ? (1U << port) : 0;
+  const bool claimed = tasmota_uart_registry.claim(port, SOC_UART_HP_NUM, installed, true);
+  portEXIT_CRITICAL(&tasmota_uart_mux);
+  return claimed;
+}
+
+bool TasmotaSerial::releaseExternalUart(uint32_t port) {
+  if (port == 0 || port >= SOC_UART_HP_NUM) return false;
+  portENTER_CRITICAL(&tasmota_uart_mux);
+  const bool released = !uart_is_driver_installed(uart_port_t(port)) &&
+      tasmota_uart_registry.release(port, true);
+  portEXIT_CRITICAL(&tasmota_uart_mux);
+  return released;
+}
 
 #endif  // ESP32
 
@@ -121,7 +141,9 @@ void TasmotaSerial::end(void) {
 //  Serial.printf("TSR: Freeing UART%d\n", m_uart);
 
   TSerial->end();
-  bitClear(tasmota_serial_uart_bitmap, m_uart);
+  portENTER_CRITICAL(&tasmota_uart_mux);
+  tasmota_uart_registry.release(m_uart, false);
+  portEXIT_CRITICAL(&tasmota_uart_mux);
 #endif  // ESP32
 }
 
@@ -155,26 +177,22 @@ void TasmotaSerial::setTransmitEnablePin(int tx_enable_pin) {
 
 #ifdef ESP32
 bool TasmotaSerial::freeUart(void) {
-  // If users selects default serial interface keep using UART0
-  //  From cores\esp32\HardwareSerial.cpp: There is always Seria0 for UART0
-  int pin_soc_rx0 = gpioNumberToDigitalPin(SOC_RX0);
-  int pin_soc_tx0 = gpioNumberToDigitalPin(SOC_TX0);
-  if (((pin_soc_rx0 == m_rx_pin) && (pin_soc_tx0 == m_tx_pin)) ||
-      ((pin_soc_rx0 == m_tx_pin) && (pin_soc_tx0 == m_rx_pin))) {
-    m_uart = uart_port_t(0);
-    bitSet(tasmota_serial_uart_bitmap, m_uart);
-    return true;
-  } else {
-    // Find a free UART which may end up as UART0
-    for (uint32_t i = SOC_UART_HP_NUM -1; i >= 0; i--) {
-      if (0 == bitRead(tasmota_serial_uart_bitmap, i)) {
-        m_uart = uart_port_t(i);
-        bitSet(tasmota_serial_uart_bitmap, m_uart);
-        return true;
-      }
-    }
+  const int rx0 = gpioNumberToDigitalPin(SOC_RX0);
+  const int tx0 = gpioNumberToDigitalPin(SOC_TX0);
+  const bool console = ((rx0 == m_rx_pin && tx0 == m_tx_pin) ||
+                        (rx0 == m_tx_pin && tx0 == m_rx_pin));
+  portENTER_CRITICAL(&tasmota_uart_mux);
+  uint32_t installed = 0;
+  // UART0 is the existing Arduino console; retain normal Tasmota console handling.
+  for (uint32_t port = 1; port < SOC_UART_HP_NUM; ++port) {
+    if (uart_is_driver_installed(uart_port_t(port))) installed |= 1U << port;
   }
-  return false;
+  const int port = console ? (tasmota_uart_registry.claim(0, SOC_UART_HP_NUM, 0, false) ? 0 : -1)
+                           : tasmota_uart_registry.claimAny(SOC_UART_HP_NUM, installed);
+  portEXIT_CRITICAL(&tasmota_uart_mux);
+  if (port < 0) return false;
+  m_uart = uart_port_t(port);
+  return true;
 }
 
 void TasmotaSerial::Esp32Begin(void) {
