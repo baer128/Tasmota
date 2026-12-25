@@ -52,6 +52,13 @@ No physical diagnostic or motor test has been executed.
 
 ## Responsibility and upstream attribution
 
+The user subsequently reported successful UART/register checks at address 3.
+AI-assisted datasheet review retained the StealthChop IRUN-range check and added
+an explicitly selected, disabled SpreadCycle diagnostic configuration with
+SPREAD-pin verification. Current values and HardwareLocked are unchanged.
+New mode tests are simulated; no physical current regulation or motion is claimed.
+See `docs/tmotor-current-policy.md`.
+
 Subsequent user testing confirmed boot, Wi-Fi and the web interface on the board,
 but the first IOIN diagnostic failed. AI-assisted investigation added transport
 and identity failure details with simulated tests, while retaining HardwareLocked.

@@ -17,6 +17,14 @@
 #ifndef TMOTOR_TEST_MICROSTEPS
 #define TMOTOR_TEST_MICROSTEPS 16
 #endif
+// Explicit diagnostic selection, not an automatic fallback or motion approval.
+// 1 = SpreadCycle; 0 = StealthChop (its IRUN range check remains enforced).
+#ifndef TMOTOR_TEST_SPREADCYCLE
+#define TMOTOR_TEST_SPREADCYCLE 1
+#endif
+#if TMOTOR_TEST_SPREADCYCLE != 0 && TMOTOR_TEST_SPREADCYCLE != 1
+#error "TMOTOR_TEST_SPREADCYCLE must be 0 or 1"
+#endif
 // No default UART address: every diagnostic invocation must supply 0..3.
 #define TMOTOR_UART_RX 26
 #define TMOTOR_UART_TX 27

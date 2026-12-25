@@ -33,6 +33,18 @@ inline CurrentPlan currentPlan(double run, double hold, double sense) {
   p.best_resolution = p.irun >= 16;
   return p;
 }
+// GCONF.en_spreadCycle is inverted by the physical SPREAD input (IOIN bit 8).
+inline bool spreadCycleSelected(uint32_t gconf, uint32_t ioin) {
+  return bool(gconf & (1U << 2)) != bool(ioin & (1U << 8));
+}
+inline uint32_t chopperGconf(uint32_t previous, uint32_t ioin, bool spreadcycle) {
+  const bool invert = spreadcycle != bool(ioin & (1U << 8));
+  return ((previous | (1U << 6) | (1U << 7)) & ~7U) | (uint32_t(invert) << 2);
+}
+inline bool currentRangeAccepted(const CurrentPlan& p, bool spreadcycle) {
+  // Register-range policy only; never a statement about measured current quality.
+  return p.representable && (spreadcycle || p.stealthchop_range);
+}
 // Bounded finite RMT preparation, 1 MHz ticks. Reject unrepresentable periods;
 // never silently increase speed. One symbol = 4 us high + remainder low.
 inline uint32_t pulsePeriod(unsigned index, unsigned count, uint32_t hz, uint32_t acceleration) {

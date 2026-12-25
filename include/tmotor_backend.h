@@ -17,6 +17,8 @@ struct Diagnostic {
   bool communication = false, registers = false, current_write_ack = false;
   bool engine_checked = false, cleanup = true;
   bool uart_ready = false, ioin_read = false;
+  bool spreadcycle_requested = TMOTOR_TEST_SPREADCYCLE;
+  bool chopper_verified = false;
   const char* stage = "NotStarted";
   const char* reason = "None";
   const char* read_result = "NotAttempted";

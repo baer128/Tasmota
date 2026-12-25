@@ -43,6 +43,7 @@ struct State {
   bool channel=false, encoder=false, bad_crc=false, wrong_master=false, bad_gconf=false;
   bool drop_write=false, force_en_low=false, foreign_install=false, no_echo=false, no_reply=false;
   bool wrong_register=false, truncated_reply=false;
+  bool spread_changes=false;
   unsigned gpio[40] = {};
   unsigned gpio_mode[40] = {};
   unsigned now=0, enabled=0, transmissions=0, en_low=0, writes=0, gconf_writes=0;
@@ -72,6 +73,7 @@ inline void receiveByte(uint8_t b) {
     } else {
       s.read_regs.push_back(reg);
       uint32_t v=s.regs[reg];
+      if(reg==6 && s.spread_changes && s.gconf_writes) v ^= 1U<<8;
       if(reg==0 && s.bad_gconf && s.gconf_writes) v ^= 16;
       uint8_t reply[]={5,uint8_t(s.wrong_master?0:255),uint8_t(s.wrong_register?reg+1:reg),uint8_t(v>>24),uint8_t(v>>16),uint8_t(v>>8),uint8_t(v),0};
       reply[7]=tmotor::crc(reply,7) ^ (s.bad_crc?1:0);

@@ -1,5 +1,9 @@
 # T-Motor: echtes Diagnose-Backend mit fester Bewegungssperre
 
+**Aktuelle Strom-/Modusprüfung:** [Strombereich und explizite SpreadCycle-Diagnose](tmotor-current-policy.md).
+UART an Adresse 3 ist inzwischen benutzerseitig bestätigt. Die nachfolgenden
+StealthChop-Standardwerte/Fehlerantworten dokumentieren den vorherigen Stand.
+
 **Nachtrag nach erstem Boardtest:** Boot/WLAN/Web sind benutzerseitig bestätigt,
 TMC-UART noch nicht. Die [Untersuchung des IOIN-Abbruchs](tmotor-uart-investigation.md)
 dokumentiert die neue Trennung zwischen UART-Lesefehlern und DriverUnavailable

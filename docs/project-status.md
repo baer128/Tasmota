@@ -4,6 +4,13 @@ Stand: 25.12.2026 (Europe/Berlin).
 
 ## Vorbereitung der ersten Hardwarediagnose
 
+**Aktueller Nachtrag:** Der Benutzer bestätigt inzwischen erfolgreiche UART-/
+Registerdiagnose an Adresse 3, IFCNT=4 und RMT-Allokation. Der verbliebene
+StealthChopRange-Befund wurde [anhand des Datenblatts geprüft](tmotor-current-policy.md).
+Die deaktivierte Diagnose wählt jetzt explizit SpreadCycle mit unveränderten
+Stromwerten und berücksichtigt den SPREAD-Pin. HardwareLocked bleibt aktiv;
+der neue Modus ist noch nicht auf Hardware geprüft. Kein Motorstromnachweis.
+
 **Nachtrag nach Benutzer-Hardwaretest:** Der korrigierte Build bootet laut
 Benutzer auf dem ESP32-PICO-D4; WLAN und Web funktionieren. Die Diagnose an
 Adresse 0 erreicht die IOIN-Prüfung, scheitert dort aber mit der bisherigen

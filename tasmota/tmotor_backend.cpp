@@ -166,8 +166,8 @@ Error HardwareBackend::verifyDriver(const Config& config) {
   if (!readRegister(0x00, d.gconf) || !readRegister(0x6c, d.chopconf)) return Error::CommunicationLost;
   // Disable chopper before changing the current source; ENN was verified high.
   if (!checkedWrite(0x6c, d.chopconf & ~15U, true)) return Error::CommunicationLost;
-  // pdn_disable=1, mstep_reg_select=1; analog scale/internal sense/SpreadCycle=0.
-  const uint32_t gconf = (d.gconf | (1U<<6) | (1U<<7)) & ~7U;
+  // Digital reference and external shunts; account for the real SPREAD input.
+  const uint32_t gconf = chopperGconf(d.gconf, d.ioin, d.spreadcycle_requested);
   if (!checkedWrite(0x00, gconf, true)) return Error::CommunicationLost;
   d.current = currentPlan(config.run_rms_ma, config.hold_rms_ma, config.sense_ohm);
   if (!d.current.representable) return Error::InvalidConfig;
@@ -185,11 +185,16 @@ Error HardwareBackend::verifyDriver(const Config& config) {
       !readRegister(0x06, d.ioin) || !addressMatches(d.ioin, config.uart_address) ||
       !readRegister(0x6f, d.drv_status) || !readRegister(0x71, d.pwm_scale)) return Error::CommunicationLost;
   if (d.drv_status & 0x3fU) { d.reason = "DriverFaultFlags"; return Error::DriverUnavailable; }
+  if (spreadCycleSelected(d.gconf, d.ioin) != d.spreadcycle_requested) {
+    d.reason = "ChopperSelectionChanged"; return Error::InvalidConfig;
+  }
+  d.chopper_verified = true; // Static selection only; EN high / TOFF zero.
   d.registers = true;
   d.stage = "CurrentPolicy";
-  d.reason = d.current.stealthchop_range ? "None" : "StealthChopRange";
+  const bool accepted = currentRangeAccepted(d.current, d.spreadcycle_requested);
+  d.reason = accepted ? "None" : "StealthChopRange";
   // Read CS_ACTUAL for diagnosis, but EN-off status cannot prove programmed IRUN/IHOLD.
-  return d.current.stealthchop_range ? Error::None : Error::InvalidConfig;
+  return accepted ? Error::None : Error::InvalidConfig;
 }
 
 Error HardwareBackend::reservePulseEngine(const Config&) {

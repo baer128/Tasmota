@@ -31,6 +31,8 @@ corrected EN readback build, disconnected-motor setup, DIP address checks,
 expected responses and stop conditions. It does not authorize flashing or motion.
 See the [UART initialization investigation](docs/tmotor-uart-investigation.md)
 for the first user-reported board result and the expanded transport diagnostics.
+The [current/chopper review](docs/tmotor-current-policy.md) records successful
+user-reported UART at address 3 and the new locked SpreadCycle diagnostic selection.
 The upstream documentation follows below; its features and installation links
 do not establish compatibility of this custom project with the T-Motor hardware.
 

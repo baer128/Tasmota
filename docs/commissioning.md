@@ -1,5 +1,9 @@
 # Erste T-Motor-Hardwarediagnose — ohne angeschlossenen Motor
 
+**Aktueller Modus:** Nach erfolgreicher UART-Prüfung an Adresse 3 gilt für den
+neuen Build die [SpreadCycle-Diagnoseanleitung](tmotor-current-policy.md).
+Der unten erwartete StealthChopRange-Fehler beschreibt den älteren Modus.
+
 **Nachtrag:** Boot/WLAN/Web wurden inzwischen vom Benutzer bestätigt. Die erste
 IOIN-Diagnose an Adresse 0 scheiterte. Der [UART-Untersuchungsbericht](tmotor-uart-investigation.md)
 beschreibt die neue Fehleraufteilung und das neu gebaute OTA-Artefakt.

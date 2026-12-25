@@ -53,16 +53,19 @@ int main() {
     assert(b.diagnose(4,true).error==Error::HardwareLocked);
     assert(!b.start(160)); assert(fake::state.calls.empty());
   }
-  for(uint8_t a=0;a<4;++a) {
+  for(bool spread_high : {false,true}) for(uint8_t a=0;a<4;++a) {
     reset(); fake::state.address=a; fake::state.regs[6] |= a<<2;
+    if(spread_high) fake::state.regs[6] |= 1U<<8;
     tmotor::HardwareBackend b;
     const auto d=b.diagnose(a,true);
-    assert(d.error==Error::InvalidConfig); // Specifically current-range policy, no auto increase.
+    assert(d.error==(TMOTOR_TEST_SPREADCYCLE ? Error::None : Error::InvalidConfig));
+    assert(d.chopper_verified && d.spreadcycle_requested==bool(TMOTOR_TEST_SPREADCYCLE));
     assert(d.communication && d.registers && d.current_write_ack && d.engine_checked && d.cleanup);
     assert(d.current.irun==6 && d.current.ihold==2 && !d.current.stealthchop_range);
     assert(d.uart_port==2);
     assert(d.ifcnt==2); // Four writes across 255 -> 0.
-    assert((d.gconf&0xc7)==0xc0 && (d.chopconf&15)==0);
+    assert((d.gconf&0xc3)==0xc0 && (d.chopconf&15)==0);
+    assert(tmotor::spreadCycleSelected(d.gconf,d.ioin)==bool(TMOTOR_TEST_SPREADCYCLE));
     assert(((d.chopconf>>24)&15)==4 && (d.chopconf&(1U<<17)));
     assert(fake::state.regs[0x10]==0x10602);
     assert(std::find(fake::state.read_regs.begin(),fake::state.read_regs.end(),0x10)==fake::state.read_regs.end());
@@ -70,6 +73,13 @@ int main() {
     assert(fake::state.gpio[2]==1);
     assert(fake::state.gpio_mode[2]==GPIO_MODE_INPUT_OUTPUT);
     assert(b.release()); // Idempotent, EN remains high.
+  }
+  {
+    reset(); fake::state.spread_changes=true; tmotor::HardwareBackend b;
+    auto d=b.diagnose(0,true);
+    assert(d.error==Error::InvalidConfig && !strcmp(d.reason,"ChopperSelectionChanged"));
+    assert(!d.chopper_verified && !d.registers && !d.engine_checked && d.cleanup);
+    cleaned();
   }
   {
     reset(); fake::state.installed[2]=true; tmotor::HardwareBackend b;

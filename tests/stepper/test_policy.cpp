@@ -8,6 +8,24 @@ int main() {
   assert(p.representable && p.vsense && p.irun == 6 && p.ihold == 2);
   assert(!p.stealthchop_range && !p.best_resolution);
   assert(p.run_ma > 198 && p.run_ma < 200 && p.hold_ma > 85 && p.hold_ma < 100);
+  assert(tmotor::currentRangeAccepted(p,true));
+  assert(!tmotor::currentRangeAccepted(p,false));
+  assert(!tmotor::currentRangeAccepted(tmotor::CurrentPlan{},true));
+  for(bool spread : {false,true}) for(bool high : {false,true}) {
+    uint32_t ioin=high ? 1U<<8 : 0;
+    uint32_t g=tmotor::chopperGconf(0x108,ioin,spread);
+    assert((g&0xc3)==0xc0 && (g&0x108)==0x108);
+    assert(tmotor::spreadCycleSelected(g,ioin)==spread);
+    assert(tmotor::spreadCycleSelected(g,ioin^(1U<<8))!=spread);
+  }
+  // Quantization never rounds requested run/hold current up, at either sense range.
+  for(double sense : {.11,.12,.13}) for(double run : {100.0,200.0,260.0,500.0,1000.0}) {
+    const auto r=tmotor::currentPlan(run,run/2,sense);
+    assert(r.representable && r.run_ma<=run && r.hold_ma<=run/2);
+  }
+  assert(std::fabs(p.run_ma-198.873782)<0.001);
+  assert(std::fabs(p.hold_ma-85.231621)<0.001);
+  assert(std::fabs(p.run_ma*9/7-255.694863)<0.01);
   for (double bad : {0.0, -1.0, double(INFINITY), double(NAN)}) {
     assert(!tmotor::currentPlan(bad, 100, .12).representable);
     assert(!tmotor::currentPlan(200, 100, bad).representable);
