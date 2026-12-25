@@ -1,19 +1,23 @@
 ![Tasmota logo](/tools/logo/TASMOTA_FullLogo_Vector.svg#gh-light-mode-only)![Tasmota logo](/tools/logo/TASMOTA_FullLogo_Vector_White.svg#gh-dark-mode-only)
 
+Aktuelle lokale Motorsteuerung: [Konsolenbefehle und kontrollierter Ersttest](docs/tmotor-motion.md). Der neue T-Motor-Build kann nach explizitem `StepperEnable 1` Motorstrom und Bewegung freigeben.
+
 ## Unofficial LILYGO T-Motor fish feeder project
 
 This fork starts from Tasmota **v16.1.0**, commit
 `49905cfbc4cc3a364041187801b81fe2a50e0ab0`, for a planned TMC2209 stepper
 extension and a separate 20-chamber aquarium fish feeder controller.
-The custom motor and feeder functionality has not been implemented or tested yet.
+Console-operated motor control is implemented and host-tested; real motion validation
+is pending. The separate feeder application is not implemented.
 This is not an official Tasmota release.
 
 **AI-Assisted Development**
 
 This project uses OpenAI ChatGPT and Codex assistance for source review, software
 design, repository setup, documentation, custom code generation and host tests.
-Maintainer review and validation are required before release; neither completed human review nor
-successful hardware tests are claimed. See [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
+Maintainer review and validation are required before release. New motion has not
+been hardware-validated; earlier user-reported UART observations are documented
+separately. See [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
 
 Project documentation: [current status and setup](docs/project-status.md),
 [hardware and upstream audit](docs/hardware-and-upstream-audit.md), and
@@ -24,8 +28,9 @@ and a documented [module architecture](docs/architecture.md). Build with
 validation and a verified motor specification are still required before flashing.
 The [generic stepper prototype](docs/stepper-adapter.md) adds host-tested control
 logic and locked diagnostics. The [T-Motor hardware backend](docs/tmotor-hardware-backend.md)
-adds explicitly invoked UART/register and RMT-allocation checks; motor output
-remains locked. Run host tests with `./tools/test-stepper.sh`.
+documents the earlier locked UART/register and RMT-allocation checks. The current
+[motion build](docs/tmotor-motion.md) permits explicitly enabled motor operation.
+Run host tests with `./tools/test-stepper.sh`.
 The [first hardware diagnostic procedure](docs/commissioning.md) covers the
 corrected EN readback build, disconnected-motor setup, DIP address checks,
 expected responses and stop conditions. It does not authorize flashing or motion.

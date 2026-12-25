@@ -89,3 +89,13 @@ notices remain applicable and unchanged.
 Before publishing a release or submitting a pull request, recheck the then-current
 upstream contribution rules, license and PR template, and disclose AI assistance
 in the contribution description. No PR or release has been created by this setup.
+
+On 2026-12-25, the maintainer explicitly requested replacing the permanent motion
+lock with console-operated motion. AI assistance implemented and tested the
+motion settings/runtime, full-step conversion, finite asynchronous RMT ramp,
+explicit enable/disable, abort/recovery and documentation. The generic controller
+and diagnostic path remain separate from any feeder application. Earlier lock
+statements above describe historical builds. New motion is only host-simulated
+and compiled; the agent has not accessed/flashed hardware or pushed changes.
+See `docs/tmotor-motion.md` and `docs/tmotor-motion-results.json` for limits and
+the distinction from the maintainer's earlier UART/SpreadCycle hardware tests.
