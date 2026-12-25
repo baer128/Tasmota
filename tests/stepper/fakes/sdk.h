@@ -25,7 +25,7 @@ using gpio_num_t = int;
 constexpr int ESP_OK=0, ESP_FAIL=-1, ESP_ERR_TIMEOUT=2;
 constexpr int UART_DATA_8_BITS=8, UART_PARITY_DISABLE=0, UART_STOP_BITS_1=1;
 constexpr int UART_HW_FLOWCTRL_DISABLE=0, UART_SCLK_DEFAULT=0, UART_PIN_NO_CHANGE=-1;
-constexpr int GPIO_MODE_OUTPUT=1, RMT_CLK_SRC_DEFAULT=0;
+constexpr int GPIO_MODE_INPUT=1, GPIO_MODE_OUTPUT=2, GPIO_MODE_INPUT_OUTPUT=3, RMT_CLK_SRC_DEFAULT=0;
 #define pdMS_TO_TICKS(x) (x)
 struct uart_config_t { int baud_rate, data_bits, parity, stop_bits, flow_ctrl, source_clk; };
 using rmt_channel_handle_t = void*;
@@ -43,6 +43,7 @@ struct State {
   bool channel=false, encoder=false, bad_crc=false, wrong_master=false, bad_gconf=false;
   bool drop_write=false, force_en_low=false, foreign_install=false;
   unsigned gpio[40] = {};
+  unsigned gpio_mode[40] = {};
   unsigned now=0, enabled=0, transmissions=0, en_low=0, writes=0, gconf_writes=0;
   uint8_t address=0;
   std::array<uint32_t,128> regs{};
@@ -117,8 +118,15 @@ inline int gpio_set_level(int pin,int level) {
   if(!fake::ok("gpio_set_level")) return ESP_FAIL;
   fake::state.gpio[pin]=level; return ESP_OK;
 }
-inline int gpio_set_direction(int,int) { return fake::ok("gpio_set_direction")?ESP_OK:ESP_FAIL; }
-inline int gpio_get_level(int pin) { return fake::state.force_en_low?0:fake::state.gpio[pin]; }
+inline int gpio_set_direction(int pin,int mode) {
+  if(!fake::ok("gpio_set_direction")) return ESP_FAIL;
+  fake::state.gpio_mode[pin]=mode; return ESP_OK;
+}
+// ESP-IDF returns zero when the input buffer is disabled, even for a HIGH output.
+inline int gpio_get_level(int pin) {
+  return fake::state.force_en_low || !(fake::state.gpio_mode[pin]&GPIO_MODE_INPUT)
+      ? 0 : fake::state.gpio[pin];
+}
 inline int gpio_reset_pin(int) { return fake::ok("gpio_reset_pin")?ESP_OK:ESP_FAIL; }
 inline int rmt_new_tx_channel(const rmt_tx_channel_config_t*,void** p) {
   if(!fake::ok("rmt_new_tx_channel")) return ESP_FAIL;

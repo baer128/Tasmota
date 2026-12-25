@@ -37,7 +37,9 @@ bool HardwareBackend::halt() {
   // Set latch before enabling output. Only after explicit physical EN/strap checks.
   bool ok = gpio_set_level(gpio_num_t(TMOTOR_ENABLE), 1) == ESP_OK;
   if (ok) {
-    ok = gpio_set_direction(gpio_num_t(TMOTOR_ENABLE), GPIO_MODE_OUTPUT) == ESP_OK;
+    // Keep the input buffer enabled: gpio_get_level() reads the pad, and
+    // ESP-IDF returns zero unconditionally for output-only GPIOs.
+    ok = gpio_set_direction(gpio_num_t(TMOTOR_ENABLE), GPIO_MODE_INPUT_OUTPUT) == ESP_OK;
     if (ok) en_owned_ = true;
   }
   ok = ok && gpio_get_level(gpio_num_t(TMOTOR_ENABLE)) == 1;

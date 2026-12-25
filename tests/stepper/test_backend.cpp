@@ -33,6 +33,14 @@ void cleaned() {
 }
 int main() {
   {
+    reset();
+    assert(gpio_set_level(TMOTOR_ENABLE,1)==ESP_OK);
+    assert(gpio_set_direction(TMOTOR_ENABLE,GPIO_MODE_OUTPUT)==ESP_OK);
+    assert(gpio_get_level(TMOTOR_ENABLE)==0);
+    assert(gpio_set_direction(TMOTOR_ENABLE,GPIO_MODE_INPUT_OUTPUT)==ESP_OK);
+    assert(gpio_get_level(TMOTOR_ENABLE)==1);
+  }
+  {
     reset(); tmotor::HardwareBackend b;
     assert(fake::state.calls.empty());
     assert(b.release() && fake::state.calls.empty());
@@ -60,6 +68,7 @@ int main() {
     assert(std::find(fake::state.read_regs.begin(),fake::state.read_regs.end(),0x10)==fake::state.read_regs.end());
     assert(!b.start(-160)); cleaned();
     assert(fake::state.gpio[2]==1);
+    assert(fake::state.gpio_mode[2]==GPIO_MODE_INPUT_OUTPUT);
     assert(b.release()); // Idempotent, EN remains high.
   }
   {
