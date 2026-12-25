@@ -21,3 +21,9 @@ for tmotor_chopper in 0 1; do
     tests/stepper/test_backend.cpp -o "$stepper_test_dir/backend"
   "$stepper_test_dir/backend"
 done
+
+"${CXX:-g++}" -std=c++11 -Wall -Wextra -Werror -pedantic \
+  -g -fsanitize=undefined -fno-sanitize-recover=all \
+  -DSTEPPER_HOST_TEST -Itests/stepper/fakes -Iinclude tasmota/generic_stepper.cpp \
+  tests/stepper/test_motion.cpp -o "$stepper_test_dir/motion"
+"$stepper_test_dir/motion"

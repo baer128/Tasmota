@@ -5,6 +5,7 @@
 #include <TMCStepper.h>
 #include <driver/gpio.h>
 #include <string.h>
+#include <esp_heap_caps.h>
 namespace tmotor {
 using generic_stepper::Config;
 using generic_stepper::Error;
@@ -34,8 +35,8 @@ void UartStream::flush() {
 }
 
 bool HardwareBackend::halt() {
-  if (!approved_ && !en_owned_) return false; // Never touch GPIO2 at boot.
-  // Set latch before enabling output. Only after explicit physical EN/strap checks.
+  if (!approved_ && !en_owned_) return false; // Only after explicit integration approval.
+  // Set latch before enabling output. Boot hook runs AFTER ROM strapping.
   bool ok = gpio_set_level(gpio_num_t(TMOTOR_ENABLE), 1) == ESP_OK;
   if (ok) {
     // Keep the input buffer enabled: gpio_get_level() reads the pad, and
@@ -44,10 +45,12 @@ bool HardwareBackend::halt() {
     if (ok) en_owned_ = true;
   }
   ok = ok && gpio_get_level(gpio_num_t(TMOTOR_ENABLE)) == 1;
+  power_ = false;
   if (rmt_enabled_) {
     if (rmt_disable(channel_) == ESP_OK) rmt_enabled_ = false;
     else ok = false;
   }
+  if (!rmt_enabled_ && pulses_) { heap_caps_free(pulses_); pulses_ = nullptr; }
   return ok;
 }
 
@@ -140,6 +143,12 @@ bool HardwareBackend::checkedWrite(uint8_t reg, uint32_t value, bool readable) {
     case 0x00: driver.GCONF(value); break;
     case 0x6c: driver.CHOPCONF(value); break;
     case 0x10: driver.IHOLD_IRUN(value); break;
+    case 0x11: driver.TPOWERDOWN(value); break;
+    case 0x13: driver.TPWMTHRS(value); break;
+    case 0x14: driver.TCOOLTHRS(value); break;
+    case 0x22: driver.VACTUAL(value); break;
+    case 0x42: driver.COOLCONF(value); break;
+    case 0x70: driver.PWMCONF(value); break;
     default: return false;
   }
   serial_.flush();
@@ -167,18 +176,24 @@ Error HardwareBackend::verifyDriver(const Config& config) {
   // Disable chopper before changing the current source; ENN was verified high.
   if (!checkedWrite(0x6c, d.chopconf & ~15U, true)) return Error::CommunicationLost;
   // Digital reference and external shunts; account for the real SPREAD input.
-  const uint32_t gconf = chopperGconf(d.gconf, d.ioin, d.spreadcycle_requested);
+  const uint32_t gconf = chopperGconf(motion_ ? 0 : d.gconf, d.ioin, d.spreadcycle_requested);
   if (!checkedWrite(0x00, gconf, true)) return Error::CommunicationLost;
-  d.current = currentPlan(config.run_rms_ma, config.hold_rms_ma, config.sense_ohm);
+  d.current = currentPlan(config.run_rms_ma,
+      motion_ ? std::fmin(double(config.run_rms_ma), config.hold_rms_ma + 0.5) : config.hold_rms_ma, config.sense_ohm);
   if (!d.current.representable) return Error::InvalidConfig;
   uint32_t mres = 0;
   for (unsigned n = 256; n > config.microsteps; n >>= 1) ++mres;
   const uint32_t mask = 15U | (15U<<24) | (1U<<17) | (1U<<29);
-  const uint32_t chop = (d.chopconf & ~mask) | (mres<<24) | (uint32_t(d.current.vsense)<<17);
+  const uint32_t chop = ((motion_ ? 0x10010053U : d.chopconf) & ~mask) | (mres<<24) | (uint32_t(d.current.vsense)<<17);
   if (!checkedWrite(0x6c, chop, true)) return Error::CommunicationLost;
   // Preload only, while EN=HIGH and TOFF=0. This NEVER authorizes coil current.
   const uint32_t current = (1U<<16) | (uint32_t(d.current.irun)<<8) | d.current.ihold;
   if (!checkedWrite(0x10, current, false)) return Error::CommunicationLost;
+  if (motion_ && (!checkedWrite(0x22, 0, false) || // Disable internal velocity generator.
+      !checkedWrite(0x13, 0, false) || // No automatic change to SpreadCycle.
+      !checkedWrite(0x14, 0, false) || !checkedWrite(0x42, 0, false) || // CoolStep off.
+      !checkedWrite(0x11, 20, false) || !checkedWrite(0x70, 0xc10d0024U, true)))
+    return Error::CommunicationLost;
   d.current_write_ack = true; // Transport receipt only, not hardware register readback.
   if (!readRegister(0x00, d.gconf) || d.gconf != gconf ||
       !readRegister(0x6c, d.chopconf) || d.chopconf != chop ||
@@ -203,7 +218,7 @@ Error HardwareBackend::reservePulseEngine(const Config&) {
   rmt_tx_channel_config_t cfg{};
   cfg.gpio_num = gpio_num_t(TMOTOR_STEP);
   cfg.clk_src = RMT_CLK_SRC_DEFAULT;
-  cfg.resolution_hz = 1000000;
+  cfg.resolution_hz = MotionClock;
   cfg.mem_block_symbols = 64;
   cfg.trans_queue_depth = 1;
   step_owned_ = true; // A failed allocator may have touched the output pin.
@@ -212,6 +227,11 @@ Error HardwareBackend::reservePulseEngine(const Config&) {
   if (rmt_new_copy_encoder(&enc, &encoder_) != ESP_OK) return Error::EngineUnavailable;
   // No task, callback, rmt_enable or transmission in diagnostics. All resource
   // handles are checked and later deleted in reverse allocation order.
+  if (motion_) {
+    rmt_tx_event_callbacks_t callbacks{};
+    callbacks.on_trans_done = txDone;
+    if (rmt_tx_register_event_callbacks(channel_, &callbacks, this) != ESP_OK) return Error::EngineUnavailable;
+  }
   diagnostic_.engine_checked = true;
   return Error::None;
 }
@@ -233,6 +253,10 @@ bool HardwareBackend::release() {
       if (gpio_reset_pin(gpio_num_t(TMOTOR_STEP)) == ESP_OK) step_owned_ = false;
       else ok = false;
     }
+  }
+  if (dir_owned_ && ok) {
+    if (gpio_reset_pin(gpio_num_t(TMOTOR_DIR)) == ESP_OK) dir_owned_ = false;
+    else ok = false;
   }
   if (uart_owned_) {
     if (uart_driver_delete(uart_port_t(serial_.port)) == ESP_OK) uart_owned_ = false;
@@ -256,35 +280,108 @@ bool HardwareBackend::release() {
   return ok;
 }
 
+bool HardwareBackend::bootDisable() {
+  if (approved_ || serial_.port >= 0 || channel_) return false;
+  approved_ = true;
+  const bool ok = halt();
+  approved_ = false;
+  return ok;
+}
+
+bool HardwareBackend::prepareMotion(bool spreadcycle) {
+  if (approved_ || cleanup_failed_ || serial_.port >= 0 || channel_ || encoder_) return false;
+  diagnostic_ = Diagnostic{};
+  diagnostic_.spreadcycle_requested = spreadcycle;
+  motion_ = true;
+  approved_ = true;
+  monitor_index_ = 0;
+  return true;
+}
+
+Error HardwareBackend::powerOn() {
+  if (!motion_ || !approved_ || !diagnostic_.registers || !channel_ || !encoder_ ||
+      !currentRangeAccepted(diagnostic_.current, diagnostic_.spreadcycle_requested)) return Error::NotReady;
+  // TOFF=3, blank time=32 clocks, HSTRT=5, HEND=0. EN remains high until verified.
+  const uint32_t chop = diagnostic_.chopconf | 3U;
+  if (!checkedWrite(0x6c, chop, true)) return Error::CommunicationLost;
+  diagnostic_.chopconf = chop;
+  dir_owned_ = true;
+  if (gpio_set_level(gpio_num_t(TMOTOR_STEP), 0) != ESP_OK ||
+      gpio_set_level(gpio_num_t(TMOTOR_DIR), 0) != ESP_OK ||
+      gpio_set_direction(gpio_num_t(TMOTOR_DIR), GPIO_MODE_OUTPUT) != ESP_OK ||
+      gpio_set_level(gpio_num_t(TMOTOR_ENABLE), 0) != ESP_OK ||
+      gpio_get_level(gpio_num_t(TMOTOR_ENABLE)) != 0) return Error::StartFailed;
+  power_ = true;
+  return Error::None;
+}
+
+Error HardwareBackend::monitor() {
+  if (!power_) return Error::NotReady;
+  uint32_t value = 0;
+  const uint8_t regs[] = {0x6f, 0x06, 0x00, 0x6c};
+  const uint8_t reg = regs[monitor_index_++ % 4];
+  if (!readRegister(reg, value)) return Error::CommunicationLost;
+  if (reg == 0x6f && (value & 0x3fU)) return Error::DriverUnavailable;
+  if (reg == 0x06 && ((value >> 24) != 0x21 || ((value >> 2) & 3) != config_.uart_address ||
+      (value & 1) || spreadCycleSelected(diagnostic_.gconf,value) != diagnostic_.spreadcycle_requested)) return Error::DriverUnavailable;
+  if (reg == 0x00 && value != diagnostic_.gconf) return Error::DriverUnavailable;
+  if (reg == 0x6c && value != diagnostic_.chopconf) return Error::DriverUnavailable;
+  return Error::None;
+}
+
 bool HardwareBackend::start(int32_t pulses) {
-  if (!MotionReleased || !approved_ || !diagnostic_.registers ||
-      !diagnostic_.current.stealthchop_range || !channel_ || !encoder_ || rmt_enabled_ ||
-      pulses == 0 || pulses < -256 || pulses > 256) return false;
+  if (!motion_ || !power_ || !approved_ || !channel_ || !encoder_ || rmt_enabled_ || pulses_ ||
+      !pulses || pulses < -int32_t(MaxJobPulses) || pulses > int32_t(MaxJobPulses)) return false;
   const unsigned count = pulses < 0 ? unsigned(-pulses) : unsigned(pulses);
-  for (unsigned i=0; i<count; ++i) {
-    const uint32_t period = pulsePeriod(i, count, config_.speed_hz, config_.acceleration);
-    if (!period) return false;
-    pulses_[i].level0 = 1; pulses_[i].duration0 = 4;
-    pulses_[i].level1 = 0; pulses_[i].duration1 = period - 4;
+  if (!jobTicks(count, config_.speed_hz, config_.acceleration)) return false;
+  // Leading LOW setup symbol; long intervals are split into LOW-only symbols.
+  // Allocate exact size in internal RAM; no flash/PSRAM-backed encoder payload.
+  size_t symbols = 1;
+  for (unsigned i=0;i<count;++i) {
+    uint32_t low = motionTicks(i,count,config_.speed_hz,config_.acceleration)-4;
+    ++symbols;
+    if (low > 32767) symbols += (low-32767+65533)/65534;
   }
-  if (gpio_set_level(gpio_num_t(TMOTOR_DIR), pulses > 0) != ESP_OK ||
-      gpio_set_direction(gpio_num_t(TMOTOR_DIR), GPIO_MODE_OUTPUT) != ESP_OK) return false;
-  if (rmt_enable(channel_) != ESP_OK) return false;
+  pulses_ = static_cast<rmt_symbol_word_t*>(heap_caps_calloc(symbols,sizeof(*pulses_), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+  if (!pulses_) return false;
+  size_t out=0;
+  pulses_[out].duration0=500; pulses_[out++].duration1=500; // DIR/EN setup >=1 ms.
+  for (unsigned i=0;i<count;++i) {
+    uint32_t low = motionTicks(i,count,config_.speed_hz,config_.acceleration)-4;
+    // Place the rising edge AFTER its ramp interval, not at job submission.
+    const uint32_t first = low>32767 ? (low==32768 ? 32766 : 32767) : low;
+    low-=first;
+    while(low) {
+      auto& rest=pulses_[out++];
+      const uint32_t span = low>65534 ? (low==65535 ? 65533 : 65534) : low;
+      rest.duration0=span/2; rest.duration1=span-span/2; low-=span;
+    }
+    auto& p = pulses_[out++];
+    p.duration0=first; p.level1=1; p.duration1=4;
+  }
+  if (out != symbols) { halt(); return false; }
+  if (gpio_set_level(gpio_num_t(TMOTOR_DIR), pulses > 0) != ESP_OK) { halt(); return false; }
+  if (rmt_enable(channel_) != ESP_OK) { halt(); return false; }
   rmt_enabled_ = true;
-  if (gpio_set_level(gpio_num_t(TMOTOR_ENABLE), 0) != ESP_OK) { halt(); return false; }
+  tx_done_.store(false, std::memory_order_relaxed);
   rmt_transmit_config_t cfg{};
-  cfg.loop_count = 0;
   cfg.flags.eot_level = 0;
   cfg.flags.queue_nonblocking = 1;
-  if (rmt_transmit(channel_, encoder_, pulses_, count * sizeof(pulses_[0]), &cfg) != ESP_OK) {
+  if (rmt_transmit(channel_, encoder_, pulses_, symbols * sizeof(*pulses_), &cfg) != ESP_OK) {
     halt(); return false;
   }
   requested_ = pulses;
   return true;
 }
+bool IRAM_ATTR HardwareBackend::txDone(rmt_channel_handle_t, const rmt_tx_done_event_data_t*, void* context) {
+  static_cast<HardwareBackend*>(context)->tx_done_.store(true, std::memory_order_release);
+  return false;
+}
 generic_stepper::Sample HardwareBackend::sample() {
   generic_stepper::Sample result;
-  if (!MotionReleased) { result.error = Error::HardwareLocked; return result; }
+  if (!motion_ || !power_ || !rmt_enabled_) { result.error = Error::NotReady; return result; }
+  // Do not call wait_all_done on every loop: the SDK logs each pending timeout.
+  if (!tx_done_.load(std::memory_order_acquire)) { result.running = true; return result; }
   const esp_err_t status = rmt_tx_wait_all_done(channel_, 0);
   result.running = status == ESP_ERR_TIMEOUT;
   if (status != ESP_OK && status != ESP_ERR_TIMEOUT) result.error = Error::EngineFailed;
@@ -299,6 +396,7 @@ Diagnostic HardwareBackend::diagnose(uint8_t address, bool physical_checks_confi
     rejected.error = cleanup_failed_ ? Error::CleanupFailed : Error::HardwareLocked;
     return rejected;
   }
+  motion_ = false;
   diagnostic_ = Diagnostic{};
   diagnostic_.address = address;
   approved_ = true;

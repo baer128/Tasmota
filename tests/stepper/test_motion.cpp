@@ -1,0 +1,156 @@
+// Exercise the real console table, runtime, controller and backend with simulated SDK IO.
+#define main diagnostic_suite_main
+#include "test_backend.cpp"
+#undef main
+#include "tmotor_motion.h"
+void command(const char* name,const char* payload="") {
+  XdrvMailbox.data=const_cast<char*>(payload); XdrvMailbox.data_len=strlen(payload);
+  std::string table=kGenericStepperCommands;
+  size_t from=table.find('|')+1; unsigned index=0;
+  while(from<table.size()) {
+    size_t end=table.find('|',from); if(end==std::string::npos) end=table.size();
+    if(table.substr(from,end-from)==name) { GenericStepperCommands[index](); return; }
+    ++index; from=end+1;
+  }
+  assert(false);
+}
+void expect(const char* name,const char* payload,const char* error) {
+  command(name,payload); if(!strstr(response,error)) fprintf(stderr,"%s %s => %s expected %s\n",name,payload,response,error);
+  assert(strstr(response,error));
+}
+void fresh() {
+  fake::state.fail.clear();
+  TmotorRuntime.stop(); TmotorRuntime.resetPosition();
+  assert(!strcmp(TmotorRuntime.configure(tmotor::MotionSettings{}),"None"));
+  reset(); fake::state.address=3; fake::state.regs[6]=0x2100000d;
+  fake::state.follow_en=true; pin_conflict=false;
+}
+void pulseCheck(unsigned count) {
+  unsigned highs=0; uint64_t ticks=0;
+  for(const auto& p:fake::state.symbols) {
+    assert(p.duration0 && p.duration0<=32767 && p.duration1 && p.duration1<=32767);
+    highs+=p.level0+p.level1; ticks+=p.duration0+p.duration1;
+  }
+  assert(highs==count);
+  const auto& s=TmotorRuntime.settings();
+  assert(ticks==tmotor::jobTicks(count,s.speed*s.microsteps,s.accel*s.microsteps));
+}
+int main() {
+  assert(fake::state.calls.empty());
+  command("Status"); assert(strstr(response,"\"Enabled\":false"));
+  Xdrv125(FUNC_LOOP); assert(fake::state.calls.empty());
+  expect("Move","10","EnableRequired"); assert(fake::state.transmissions==0);
+  Xdrv125(FUNC_PRE_INIT); assert(fake::state.gpio[2]==1);
+  assert(fake::state.en_low==0 && fake::state.transmissions==0 && fake::state.writes==0);
+  auto defaults=tmotor::MotionSettings{};
+  auto p=tmotor::motionCurrent(defaults);
+  assert(p.irun==6 && p.ihold==2 && p.run_ma<200 && p.hold_ma>85 && p.hold_ma<85.5);
+  for(const char* name:{"Speed","Accel","Microsteps","Current","HoldCurrent","Address","Enable"}) {
+    for(const char* invalid:{"x","1.5","-1","2147483648","10000000000","1x"}) expect(name,invalid,!strcmp(name,"Enable") ? "Expected_0_1" : "InvalidUnsignedInteger");
+    command(name); assert(strstr(response,"\"Stepper\""));
+  }
+  fresh();
+  expect("Speed","0","SpeedRange"); expect("Speed","1001","SpeedRange");
+  expect("Speed","625","None"); expect("Speed","626","PulseRateLimit");
+  expect("Speed","100","None");
+  expect("Accel","0","AccelRange"); expect("Accel","10001","AccelRange");
+  expect("Accel","10000","None"); expect("Accel","200","None");
+  for(const char* v:{"0","3","255","257","65536"}) expect("Microsteps",v,"MicrostepsPowerOfTwo");
+  expect("Speed","1","None");
+  for(const char* v:{"1","2","4","8","16","32","64","128","256"}) expect("Microsteps",v,"None");
+  expect("Accel","3907","PulseAccelLimit"); expect("Accel","3906","None");
+  expect("Speed","40","PulseRateLimit"); expect("Speed","39","None");
+  expect("Microsteps","16","None"); expect("Accel","200","None"); expect("Speed","100","None");
+  expect("Current","28","CurrentRange"); expect("Current","1001","CurrentRange");
+  expect("HoldCurrent","28","HoldCurrentRange"); expect("HoldCurrent","201","HoldCurrentRange");
+  expect("HoldCurrent","29","None"); expect("Current","29","None");
+  expect("Current","1000","CurrentNotRepresentable"); // New VSENSE range: 29 mA is below one unit.
+  expect("Current","200","None"); expect("HoldCurrent","85","None");
+  expect("Current","1000","None"); expect("Current","200","None");
+  expect("Mode","StealthChop","StealthChopRequires"); expect("Mode","typo","ExpectedSpread");
+  expect("Current","260","None"); expect("Mode","StealthChop","None");
+  expect("Current","200","StealthChopRequires"); expect("Mode","SpreadCycle","None"); expect("Current","200","None");
+  expect("Address","4","AddressRange"); for(const char* a:{"0","1","2","3"}) expect("Address",a,"None");
+  expect("Enable","2","Expected_0_1"); expect("Reset","1","UnexpectedArgument");
+  pin_conflict=true; expect("Enable","1","PinConflict"); assert(fake::state.en_low==0); pin_conflict=false;
+  expect("Enable","1","None"); assert(TmotorRuntime.enabled() && fake::state.transmissions==0);
+  assert((fake::state.regs[0x6c]&15)==3 && fake::state.regs[0x22]==0 && fake::state.regs[0x10]==0x10602);
+  expect("Speed","90","DisableBeforeConfig"); expect("Reset","","DisableBeforeReset");
+  expect("HardwareTest","3 CONFIRM_POWER_WIRING_EN","DisableBeforeDiagnosis");
+  expect("Move","257","MovePulseLimit"); expect("Move","0","InvalidMove");
+  fake::state.running=true;
+  expect("Move","10","\"Accepted\":true"); pulseCheck(160);
+  expect("Move","-10","Busy"); expect("Reset","","Busy"); expect("Speed","80","Busy");
+  for(unsigned i=0;i<10;++i) { fake::state.now+=101; Xdrv125(FUNC_LOOP); assert(TmotorRuntime.busy()); }
+  assert(!TmotorRuntime.positionValid());
+  fakeComplete(); Xdrv125(FUNC_LOOP);
+  assert(!TmotorRuntime.enabled() && TmotorRuntime.position()==10 && TmotorRuntime.positionValid());
+  assert(fake::state.gpio[TMOTOR_ENABLE]==1 && !fake::state.channel && !fake::state.installed[2]);
+  expect("Move","-10","EnableRequired"); expect("Enable","1","None");
+  expect("Move","-10","\"Accepted\":true"); assert(fake::state.gpio[TMOTOR_DIR]==0);
+  Xdrv125(FUNC_LOOP); assert(TmotorRuntime.position()==0);
+  expect("Enable","1","None"); fake::state.running=true; expect("Move","256","true"); pulseCheck(4096);
+  expect("Stop","","Stopped"); assert(!TmotorRuntime.positionValid() && fake::state.gpio[TMOTOR_ENABLE]==1);
+  expect("Enable","1","PositionUnknown"); expect("Reset","","None");
+  expect("Enable","1","None"); expect("Move","1","true"); expect("Enable","0","Stopped");
+  expect("Reset","","None");
+  // Long low-rate intervals use LOW-only continuation symbols without extra STEP edges.
+  fresh(); expect("Speed","1","None"); expect("Accel","1","None"); expect("Microsteps","1","None");
+  expect("Enable","1","None"); expect("Move","120","MoveDurationLimit");
+  expect("Move","2","true"); pulseCheck(2); Xdrv125(FUNC_LOOP);
+  // New motor/pin/transport faults stop immediately and invalidate position.
+  for(const char* failure:{"uart_read_bytes","rmt_tx_wait_all_done"}) {
+    fresh(); expect("Enable","1","None"); fake::state.running=true; expect("Move","10","true");
+    fake::state.fail=failure; if(!strcmp(failure,"rmt_tx_wait_all_done")) fakeComplete(); fake::state.now+=101; Xdrv125(FUNC_LOOP);
+    assert(!TmotorRuntime.enabled() && !TmotorRuntime.positionValid() && fake::state.gpio[2]==1);
+  }
+  for(uint32_t hook:{FUNC_ABOUT_TO_RESTART,FUNC_INTERRUPT_STOP,FUNC_SAVE_SETTINGS,FUNC_SAVE_BEFORE_RESTART}) {
+    fresh(); expect("Enable","1","None"); fake::state.running=true; expect("Move","10","true");
+    Xdrv125(hook); assert(!TmotorRuntime.enabled() && fake::state.gpio[2]==1);
+  }
+  for(const char* failure:{"uart_driver_install","uart_param_config","uart_set_pin","uart_read_bytes","rmt_new_tx_channel","rmt_new_copy_encoder","rmt_tx_register_event_callbacks"}) {
+    fresh(); fake::state.fail=failure; command("Enable","1");
+    assert(!TmotorRuntime.enabled() && fake::state.transmissions==0 && fake::state.en_low==0);
+  }
+  for(const char* failure:{"heap_caps_calloc","rmt_enable","rmt_transmit"}) {
+    fresh(); expect("Enable","1","None"); fake::state.fail=failure; expect("Move","10","StartFailed");
+    assert(fake::state.gpio[2]==1 && !TmotorRuntime.positionValid());
+  }
+  fresh(); expect("Enable","1","None"); fake::state.running=true; expect("Move","10","true");
+  fake::state.now+=122001; Xdrv125(FUNC_LOOP); assert(!strcmp(TmotorRuntime.error(),"Timeout"));
+  fresh(); expect("Enable","1","None"); fake::state.regs[0x6f]=2; fake::state.now+=101; Xdrv125(FUNC_LOOP);
+  assert(!strcmp(TmotorRuntime.error(),"DriverUnavailable"));
+  fresh(); expect("Enable","1","None"); fake::state.running=true; expect("Move","1","true");
+  fake::state.fail="rmt_disable"; command("Stop"); assert(!strcmp(TmotorRuntime.error(),"CleanupFailed"));
+  assert(fake::state.channel && fake::state.encoder && fake::state.gpio[2]==1);
+  expect("Enable","1","PositionUnknown"); fake::state.fail.clear(); expect("Reset","","None");
+  fresh(); expect("Enable","1","None"); fake::state.running=true; expect("Move","10","true");
+  pin_conflict=true; Xdrv125(FUNC_LOOP); assert(!strcmp(TmotorRuntime.error(),"PinConflict"));
+  for(uint8_t reg:{uint8_t(6),uint8_t(0),uint8_t(0x6c)}) {
+    fresh(); expect("Enable","1","None");
+    fake::state.regs[reg]^=reg==6 ? 1U<<8 : 16U;
+    for(unsigned i=0;i<4;++i) { fake::state.now+=101; Xdrv125(FUNC_LOOP); }
+    assert(!TmotorRuntime.enabled() && !strcmp(TmotorRuntime.error(),"DriverUnavailable"));
+  }
+  fresh(); expect("Enable","1","None"); fake::state.running=true; expect("Move","10","true");
+  fake::state.fail="gpio_set_level"; expect("Stop","","CleanupFailed");
+  fake::state.fail.clear(); expect("Reset","","None");
+  for(const char* micro:{"1","16","256"}) {
+    fresh(); expect("Speed","30","None"); expect("Microsteps",micro,"None");
+    expect("Enable","1","None"); expect("Move","10","true");
+    pulseCheck(10*TmotorRuntime.settings().microsteps); Xdrv125(FUNC_LOOP);
+    assert(TmotorRuntime.position()==10);
+  }
+  fresh(); expect("Current","260","None"); expect("Mode","StealthChop","None");
+  expect("Enable","1","None"); assert(!tmotor::spreadCycleSelected(fake::state.regs[0],fake::state.regs[6]));
+  expect("Move","1","true"); Xdrv125(FUNC_LOOP); assert(TmotorRuntime.position()==1);
+  fresh();
+  for(unsigned n:{1U,16U,160U,4096U}) for(uint32_t speed:{1U,100U,10000U}) {
+    for(unsigned i=0;i<n;++i) {
+      auto a=tmotor::motionTicks(i,n,speed,200);
+      auto b=tmotor::motionTicks(n-1-i,n,speed,200);
+      assert(a>=2 && (a>b?a-b:b-a)<=1);
+    }
+  }
+  puts("PASS: all motion commands/ranges, full-step conversion, current quantization, asynchronous RMT ramp, reversal, stop, reset, faults, cleanup, restart hooks (simulated IO)");
+}

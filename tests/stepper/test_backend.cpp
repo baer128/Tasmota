@@ -11,7 +11,7 @@ fake::State fake::state;
 #include "../../tasmota/tmotor_backend.cpp"
 #define PROGMEM
 #define PSTR(x) x
-constexpr uint32_t FUNC_COMMAND=1,FUNC_ACTIVE=2,GPIO_NONE=0;
+constexpr uint32_t FUNC_COMMAND=1,FUNC_ACTIVE=2,FUNC_LOOP=3,FUNC_SLEEP_LOOP=4,FUNC_ABOUT_TO_RESTART=5,FUNC_INTERRUPT_STOP=6,FUNC_SAVE_SETTINGS=7,FUNC_SAVE_BEFORE_RESTART=8,FUNC_PRE_INIT=9,GPIO_NONE=0;
 struct { char* data; size_t data_len; } XdrvMailbox;
 bool pin_conflict=false;
 uint32_t GetPin(uint32_t) { return pin_conflict?1:GPIO_NONE; }
@@ -210,4 +210,5 @@ int main() {
   assert(tmotor::pulsePeriod(0,160,1,1)==0);
   assert(tmotor::pulsePeriod(0,257,1000,1000)==0);
   puts("PASS: real backend with injected SDK faults, wire replies, IF count wrap, register mismatch, cleanup, EN lock, explicit command, bounded RMT preparation");
+  return 0;
 }

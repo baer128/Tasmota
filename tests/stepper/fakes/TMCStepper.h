@@ -6,6 +6,12 @@ class TMC2209Stepper {
   void GCONF(uint32_t value) { write(0,value); }
   void CHOPCONF(uint32_t value) { write(0x6c,value); }
   void IHOLD_IRUN(uint32_t value) { write(0x10,value); }
+  void VACTUAL(uint32_t value) { write(0x22,value); }
+  void TPWMTHRS(uint32_t value) { write(0x13,value); }
+  void TCOOLTHRS(uint32_t value) { write(0x14,value); }
+  void TPOWERDOWN(uint32_t value) { write(0x11,value); }
+  void COOLCONF(uint32_t value) { write(0x42,value); }
+  void PWMCONF(uint32_t value) { write(0x70,value); }
  private:
   Stream* stream;
   uint8_t addr;

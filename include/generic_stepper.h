@@ -43,8 +43,8 @@ struct Sample {
 // start failure may have emitted pulses. sample must be a nonblocking cached
 // snapshot, including queued motion and UART/engine faults; schedule UART
 // diagnostics separately. A queued job is running even before its first pulse.
-// The dedicated hardware-test build supplies a diagnostic backend; normal
-// Controller motion remains locked pending commissioning.
+// Integration must explicitly approve initialization; constructing a controller
+// never reserves resources or enables a motor.
 class Backend {
  public:
   virtual ~Backend() = default;
@@ -75,6 +75,7 @@ class Controller {
   Error reference(int64_t pulse_position); // Manual software reference, no sensor claim.
   Error move(uint32_t job_id, int32_t pulses, uint32_t now_ms);
   Error stop();
+  Error shutdown(); // Release safely; permits explicit reinitialization after a fault.
   void poll(uint32_t now_ms);
   bool takeCompletion(Completion& completion);
   State state() const { return state_; }

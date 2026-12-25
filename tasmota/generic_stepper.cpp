@@ -22,6 +22,20 @@ bool Controller::validConfig(const Config& c) {
       c.timeout_ms > 0 && c.timeout_ms <= INT32_MAX;
 }
 
+Error Controller::shutdown() {
+  if (state_ == State::Locked) return Error::HardwareLocked;
+  if (busy()) stop();
+  if (backend_ && !backend_->release()) {
+    state_ = State::Fault;
+    return fault_ = Error::CleanupFailed;
+  }
+  state_ = State::Uninitialized;
+  fault_ = Error::None;
+  position_known_ = false;
+  completion_pending_ = false;
+  return Error::None;
+}
+
 Error Controller::initialize(const Config& config) {
   if (state_ == State::Locked) { return Error::HardwareLocked; }
   if (state_ != State::Uninitialized) { return Error::AlreadyInitialized; }
@@ -90,7 +104,7 @@ void Controller::failMotion(Error error) {
   completion_.result = fault_;
   completion_pending_ = true;
   // Keep resources alive after an active job: no racing task/ISR destruction.
-  // Recovery/reinitialization after Fault requires a reboot in this prototype.
+  // shutdown() must succeed before a separate explicit reinitialization.
 }
 
 Error Controller::stop() {
@@ -126,7 +140,7 @@ void Controller::poll(uint32_t now_ms) {
     failMotion(Error::PositionMismatch);
     return;
   }
-  // Prototype policy: always stop pulses and disable after completion.
+  // Policy: always stop pulses and disable after completion.
   if (!backend_->halt()) { failMotion(Error::StopFailed); return; }
   position_ = target_;
   state_ = State::Ready;

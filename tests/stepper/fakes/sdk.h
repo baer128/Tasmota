@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <cstdlib>
 #include "tmotor_policy.h"
 #include "../../../lib/default/TasmotaSerial-3.7.0/src/TasmotaUartRegistry.h"
 class Stream {
@@ -27,12 +28,15 @@ constexpr int UART_DATA_8_BITS=8, UART_PARITY_DISABLE=0, UART_STOP_BITS_1=1;
 constexpr int UART_HW_FLOWCTRL_DISABLE=0, UART_SCLK_DEFAULT=0, UART_PIN_NO_CHANGE=-1;
 constexpr int GPIO_MODE_INPUT=1, GPIO_MODE_OUTPUT=2, GPIO_MODE_INPUT_OUTPUT=3, RMT_CLK_SRC_DEFAULT=0;
 #define pdMS_TO_TICKS(x) (x)
+#define IRAM_ATTR
 struct uart_config_t { int baud_rate, data_bits, parity, stop_bits, flow_ctrl, source_clk; };
 using rmt_channel_handle_t = void*;
 using rmt_encoder_handle_t = void*;
 struct rmt_symbol_word_t { unsigned duration0, level0, duration1, level1; };
 struct rmt_tx_channel_config_t { int gpio_num, clk_src, resolution_hz, mem_block_symbols, trans_queue_depth; };
 struct rmt_copy_encoder_config_t {};
+struct rmt_tx_done_event_data_t { size_t num_symbols; };
+struct rmt_tx_event_callbacks_t { bool (*on_trans_done)(rmt_channel_handle_t,const rmt_tx_done_event_data_t*,void*); };
 struct rmt_transmit_config_t { int loop_count; struct { int eot_level, queue_nonblocking; } flags; };
 namespace fake {
 struct State {
@@ -43,7 +47,9 @@ struct State {
   bool channel=false, encoder=false, bad_crc=false, wrong_master=false, bad_gconf=false;
   bool drop_write=false, force_en_low=false, foreign_install=false, no_echo=false, no_reply=false;
   bool wrong_register=false, truncated_reply=false;
-  bool spread_changes=false;
+  bool spread_changes=false, running=false, follow_en=false;
+  std::vector<rmt_symbol_word_t> symbols;
+  rmt_tx_event_callbacks_t callbacks{}; void* callback_context=nullptr;
   unsigned gpio[40] = {};
   unsigned gpio_mode[40] = {};
   unsigned now=0, enabled=0, transmissions=0, en_low=0, writes=0, gconf_writes=0;
@@ -73,6 +79,7 @@ inline void receiveByte(uint8_t b) {
     } else {
       s.read_regs.push_back(reg);
       uint32_t v=s.regs[reg];
+      if(reg==6 && s.follow_en) v=(v & ~1U) | s.gpio[TMOTOR_ENABLE];
       if(reg==6 && s.spread_changes && s.gconf_writes) v ^= 1U<<8;
       if(reg==0 && s.bad_gconf && s.gconf_writes) v ^= 16;
       uint8_t reply[]={5,uint8_t(s.wrong_master?0:255),uint8_t(s.wrong_register?reg+1:reg),uint8_t(v>>24),uint8_t(v>>16),uint8_t(v>>8),uint8_t(v),0};
@@ -135,6 +142,14 @@ inline int rmt_new_tx_channel(const rmt_tx_channel_config_t*,void** p) {
   if(!fake::ok("rmt_new_tx_channel")) return ESP_FAIL;
   *p=&fake::state.channel; fake::state.channel=true; return ESP_OK;
 }
+inline int rmt_tx_register_event_callbacks(void*, const rmt_tx_event_callbacks_t* cb, void* context) {
+  if(!fake::ok("rmt_tx_register_event_callbacks")) return ESP_FAIL;
+  fake::state.callbacks=*cb; fake::state.callback_context=context; return ESP_OK;
+}
+inline void fakeComplete() {
+  fake::state.running=false;
+  if(fake::state.callbacks.on_trans_done) fake::state.callbacks.on_trans_done(nullptr,nullptr,fake::state.callback_context);
+}
 inline int rmt_new_copy_encoder(const rmt_copy_encoder_config_t*,void** p) {
   if(!fake::ok("rmt_new_copy_encoder")) return ESP_FAIL;
   *p=&fake::state.encoder; fake::state.encoder=true; return ESP_OK;
@@ -145,10 +160,23 @@ inline int rmt_del_encoder(void*) {
 }
 inline int rmt_del_channel(void*) {
   if(!fake::ok("rmt_del_channel")) return ESP_FAIL;
-  fake::state.channel=false; return ESP_OK;
+  fake::state.channel=false; fake::state.callbacks={}; fake::state.callback_context=nullptr; return ESP_OK;
 }
-inline int rmt_enable(void*) { ++fake::state.enabled; return ESP_OK; }
+inline int rmt_enable(void*) { if(!fake::ok("rmt_enable")) return ESP_FAIL; ++fake::state.enabled; return ESP_OK; }
 inline int rmt_disable(void*) { return fake::ok("rmt_disable")?ESP_OK:ESP_FAIL; }
-inline int rmt_transmit(void*,void*,const void*,size_t,const rmt_transmit_config_t*) { ++fake::state.transmissions; return ESP_OK; }
-inline int rmt_tx_wait_all_done(void*,int) { return ESP_OK; }
+inline int rmt_transmit(void*,void*,const void* data,size_t n,const rmt_transmit_config_t*) {
+  if(!fake::ok("rmt_transmit")) return ESP_FAIL;
+  ++fake::state.transmissions;
+  auto p=static_cast<const rmt_symbol_word_t*>(data);
+  fake::state.symbols.assign(p,p+n/sizeof(*p));
+  if(!fake::state.running) fakeComplete();
+  return ESP_OK;
+}
+inline int rmt_tx_wait_all_done(void*,int timeout) {
+  if(timeout!=0 || !fake::ok("rmt_tx_wait_all_done")) return ESP_FAIL;
+  return fake::state.running ? ESP_ERR_TIMEOUT : ESP_OK;
+}
+constexpr int MALLOC_CAP_INTERNAL=1, MALLOC_CAP_8BIT=2;
+inline void* heap_caps_calloc(size_t n,size_t size,int) { return fake::ok("heap_caps_calloc") ? calloc(n,size):nullptr; }
+inline void heap_caps_free(void* p) { free(p); }
 #endif

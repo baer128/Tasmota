@@ -3,11 +3,13 @@
 #define TMOTOR_BACKEND_H
 #ifdef USE_TMOTOR_BACKEND
 #include <Arduino.h>
+#include <atomic>
 #include <driver/uart.h>
 #include <driver/rmt_tx.h>
 #include <driver/rmt_encoder.h>
 #include "generic_stepper.h"
 #include "tmotor_policy.h"
+#include "tmotor_motion.h"
 namespace tmotor {
 struct Diagnostic {
   generic_stepper::Error error = generic_stepper::Error::HardwareLocked;
@@ -48,20 +50,26 @@ class HardwareBackend : public generic_stepper::Backend {
   bool release() override;
   bool start(int32_t pulses) override;
   generic_stepper::Sample sample() override;
+  bool bootDisable(); // Post-GPIO-init only: EN high, no UART, no pulses.
+  bool prepareMotion(bool spreadcycle);
+  generic_stepper::Error powerOn();
+  generic_stepper::Error monitor(); // One bounded UART register per invocation.
  private:
   bool readRegister(uint8_t reg, uint32_t& value);
   bool checkedWrite(uint8_t reg, uint32_t value, bool readable);
   bool approved_ = false, en_owned_ = false, uart_owned_ = false, uart_pins_ = false;
   bool step_owned_ = false, rmt_enabled_ = false, cleanup_failed_ = false;
-  rmt_symbol_word_t pulses_[256]{};
+  rmt_symbol_word_t* pulses_ = nullptr; // Internal RAM; retained until RMT is disabled.
+  bool motion_ = false, power_ = false, dir_owned_ = false;
+  std::atomic<bool> tx_done_{false};
+  static bool IRAM_ATTR txDone(rmt_channel_handle_t, const rmt_tx_done_event_data_t*, void* context);
+  uint8_t monitor_index_ = 0;
   int32_t requested_ = 0;
   UartStream serial_;
   generic_stepper::Config config_;
   Diagnostic diagnostic_;
   rmt_channel_handle_t channel_ = nullptr;
   rmt_encoder_handle_t encoder_ = nullptr;
-  // Future motion must undergo a separate review. No command changes this gate.
-  static constexpr bool MotionReleased = false;
 };
 }
 #endif
