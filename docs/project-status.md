@@ -1,6 +1,23 @@
 # Projektstand: LILYGO T-Motor / Fischfutterautomat
 
-Stand: 24.12.2026 (Europe/Berlin).
+Stand: 25.12.2026 (Europe/Berlin).
+
+## Vorbereitung der ersten Hardwarediagnose
+
+Der Benutzer meldet ESP32-PICO-D4 und 4 MB Flash; das Backup der Originalfirmware
+ist noch nicht als abgeschlossen bestätigt. Keine eigenen Hardwarezugriffe.
+[Bedienablauf und Abbruchkriterien](commissioning.md) für den ersten Test mit
+spannungslos abgetrenntem Motor sind vorbereitet. GPIO2/ENN bleibt während
+Boot/Reset eine offene elektrische Abnahme; HardwareLocked ist keine
+Boot-Stromsperre. DIP-Adresse muss aus den realen MS1/MS2-Pegeln bestimmt werden.
+
+Ein belegter Fehler wurde korrigiert: EN wird jetzt als Eingang/Ausgang statt
+reinem Ausgang konfiguriert, damit ESP-IDF den tatsächlichen HIGH-Pegel lesen
+kann. Der realistischere Host-Fake reproduzierte vorher den Abbruch; alle fünf
+Tests bestehen nach der Korrektur. Release-Build `tasmota32-tmotor-hwtest` und
+Offline-Factory-Prüfung bestanden; [neuer Nachweis](tmotor-preflight-results.json).
+Keine Änderung an Bewegungs-/Stromfreigabe, Parametern, Partitionen oder Safeboot.
+Kein Flashen, kein Push und weiterhin keine reale UART-/Motorabnahme.
 
 ## Repository und Ausgangsbasis
 

@@ -1,5 +1,13 @@
 # T-Motor: echtes Diagnose-Backend mit fester Bewegungssperre
 
+**Aktualisierung 25.12.2026:** Die [erste Hardwarediagnose](commissioning.md)
+ist jetzt als motorloser Bedienablauf dokumentiert. Ein nachgewiesener Fehler
+der EN-Pegelrücklesung wurde korrigiert (Eingangspuffer aktivieren); die
+Bewegungssperre bleibt unverändert. Neue Tests, Build und Image-Prüfungen:
+[tmotor-preflight-results.json](tmotor-preflight-results.json). Die folgenden
+Buildzahlen und Nachweise vom 24.12. bleiben historisch; dessen Image sollte
+nicht für den ersten Diagnosetest verwendet werden.
+
 Stand: 24.12.2026. Phase 3. Quellcode: `include/tmotor_backend.h`,
 `tasmota/tmotor_backend.cpp`, `include/tmotor_policy.h` und der bestehende lokale
 Treiber `xdrv_125_generic_stepper.ino`. Keine Futterautomatenlogik.

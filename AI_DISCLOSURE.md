@@ -52,6 +52,14 @@ No physical diagnostic or motor test has been executed.
 
 ## Responsibility and upstream attribution
 
+On 2026-12-25, AI-assisted preflight review found an EN GPIO readback defect:
+ESP-IDF requires the input buffer enabled to read an output pad. The local fix
+and a more accurate SDK fake passed the five host suites and the hardwaretest
+release build. Offline factory-image checks and a disconnected-motor diagnostic
+procedure are recorded in `docs/commissioning.md` and `docs/tmotor-preflight-results.json`.
+HardwareLocked remains active. No device access, flashing or physical verification
+was performed by the agent; the reported ESP32-PICO-D4/4 MB detection is user supplied.
+
 The project maintainer remains responsible for review, testing, hardware safety,
 and release decisions. AI assistance does not replace these activities.
 This disclosure applies to this fork's custom work and does not make claims about

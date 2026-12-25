@@ -26,6 +26,9 @@ The [generic stepper prototype](docs/stepper-adapter.md) adds host-tested contro
 logic and locked diagnostics. The [T-Motor hardware backend](docs/tmotor-hardware-backend.md)
 adds explicitly invoked UART/register and RMT-allocation checks; motor output
 remains locked. Run host tests with `./tools/test-stepper.sh`.
+The [first hardware diagnostic procedure](docs/commissioning.md) covers the
+corrected EN readback build, disconnected-motor setup, DIP address checks,
+expected responses and stop conditions. It does not authorize flashing or motion.
 The upstream documentation follows below; its features and installation links
 do not establish compatibility of this custom project with the T-Motor hardware.
 
