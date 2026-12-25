@@ -1,5 +1,11 @@
 # Hardware- und Upstream-Audit — Phase 1, vorläufig
 
+**Hardware-Nachtrag 25.12.2026:** Der Benutzer bestätigt am gelieferten Board
+I²C SCL=GPIO21, SDA=GPIO22, Bus 1 und Adresse 0x3C. Der frühere Pin-Widerspruch
+ist damit für dieses Board geklärt. Controller/Geometrie bleiben durch das
+Herstellerbeispiel SSD1306 64×32_1F belegt; sichtbare Darstellung mit dem neuen
+[nativen uDisplay-Profil](tmotor-oled.md) ist noch zu prüfen.
+
 Stand: 17.12.2026. **Dokumentenabgleich durchgeführt; keine Hardwarefreigabe.**
 Repository-Aufbau und Prüfstand: [project-status.md](project-status.md).
 

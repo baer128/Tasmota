@@ -4,6 +4,12 @@ Stand: 25.12.2026 (Europe/Berlin).
 
 ## Vorbereitung der ersten Hardwarediagnose
 
+**OLED-Nachtrag:** I²C SCL21/SDA22 und 0x3C auf Bus 1 sind benutzerseitig
+bestätigt. Der entfernte Displaytreiber Modell 2 wird durch den vorhandenen
+nativen Universal-Treiber Modell 17 abgedeckt. Eine ROM-Beschreibung für
+SSD1306 64×32_1F ist jetzt eingebunden; Aktivierung über Option A3 und
+[Konsolentest](tmotor-oled.md). TMC2209-Code unverändert, Anzeige noch ungeprüft.
+
 **Aktueller Nachtrag:** Der Benutzer bestätigt inzwischen erfolgreiche UART-/
 Registerdiagnose an Adresse 3, IFCNT=4 und RMT-Allokation. Der verbliebene
 StealthChopRange-Befund wurde [anhand des Datenblatts geprüft](tmotor-current-policy.md).

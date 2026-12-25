@@ -52,6 +52,12 @@ No physical diagnostic or motor test has been executed.
 
 ## Responsibility and upstream attribution
 
+OLED follow-up: the user confirmed I2C bus 1 at 0x3C with SCL21/SDA22.
+AI-assisted work added a ROM descriptor for native Tasmota uDisplay, based on
+the manufacturer's SSD1306 64x32_1F selection, and a console-test procedure.
+This does not establish visible rendering on hardware. TMC2209 source and
+HardwareLocked were not changed. See `docs/tmotor-oled.md`.
+
 The user subsequently reported successful UART/register checks at address 3.
 AI-assisted datasheet review retained the StealthChop IRUN-range check and added
 an explicitly selected, disabled SpreadCycle diagnostic configuration with

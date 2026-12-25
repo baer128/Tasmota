@@ -14,6 +14,7 @@
 #define USE_DISPLAY
 #define USE_UNIVERSAL_DISPLAY
 #define USE_I2C
+#include "tmotor_display.h"
 #define USE_DS18x20
 #define USE_BMP
 #define USE_SHT3X
