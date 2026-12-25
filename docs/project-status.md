@@ -4,6 +4,15 @@ Stand: 25.12.2026 (Europe/Berlin).
 
 ## Vorbereitung der ersten Hardwarediagnose
 
+**Nachtrag nach Benutzer-Hardwaretest:** Der korrigierte Build bootet laut
+Benutzer auf dem ESP32-PICO-D4; WLAN und Web funktionieren. Die Diagnose an
+Adresse 0 erreicht die IOIN-Prüfung, scheitert dort aber mit der bisherigen
+Sammelmeldung DriverUnavailable. UART-Kommunikation ist noch nicht bestätigt;
+OFF/OFF ist ohne Pegelmessung kein Nachweis für Adresse 0. Der
+[Initialisierungsaudit und die erweiterten Diagnosedaten](tmotor-uart-investigation.md)
+trennen jetzt Transportfehler von gültigen, aber unpassenden IOIN-Antworten.
+Der folgende Absatz beschreibt die davor liegende Vorbereitung.
+
 Der Benutzer meldet ESP32-PICO-D4 und 4 MB Flash; das Backup der Originalfirmware
 ist noch nicht als abgeschlossen bestätigt. Keine eigenen Hardwarezugriffe.
 [Bedienablauf und Abbruchkriterien](commissioning.md) für den ersten Test mit

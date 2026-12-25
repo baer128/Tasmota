@@ -16,6 +16,12 @@ struct Diagnostic {
   int uart_port = -1;
   bool communication = false, registers = false, current_write_ack = false;
   bool engine_checked = false, cleanup = true;
+  bool uart_ready = false, ioin_read = false;
+  const char* stage = "NotStarted";
+  const char* reason = "None";
+  const char* read_result = "NotAttempted";
+  uint8_t read_register = 255;
+  uint32_t rx_bytes = 0;
   CurrentPlan current;
 };
 class UartStream : public Stream {

@@ -84,11 +84,15 @@ void CmndStepperHardwareTest(void) {
       "\"GCONF\":%u,\"CHOPCONF\":%u,\"IOIN\":%u,\"DRV_STATUS\":%u,\"PWM_SCALE\":%u,"
       "\"IRUN\":%u,\"IHOLD\":%u,\"StealthChopRange\":%s,"
       "\"CurrentWriteAck\":%s,\"CurrentRegisterReadback\":\"NotSupported_WriteOnly\","
-      "\"RmtAllocated\":%s,\"Cleanup\":%s}}"),
+      "\"RmtAllocated\":%s,\"Cleanup\":%s,"
+      "\"Stage\":\"%s\",\"Reason\":\"%s\",\"UartReady\":%s,\"IOINRead\":%s,"
+      "\"ReadRegister\":%u,\"ReadResult\":\"%s\",\"RxBytes\":%u}}"),
       generic_stepper::errorName(d.error), d.address, d.uart_port, d.communication ? "true" : "false",
       d.registers ? "true" : "false", d.ifcnt, d.gconf, d.chopconf, d.ioin, d.drv_status, d.pwm_scale,
       d.current.irun, d.current.ihold, d.current.stealthchop_range ? "true" : "false",
-      d.current_write_ack ? "true" : "false", d.engine_checked ? "true" : "false", d.cleanup ? "true" : "false");
+      d.current_write_ack ? "true" : "false", d.engine_checked ? "true" : "false", d.cleanup ? "true" : "false",
+      d.stage, d.reason, d.uart_ready ? "true" : "false", d.ioin_read ? "true" : "false",
+      d.read_register, d.read_result, d.rx_bytes);
 }
 #endif
 

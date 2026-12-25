@@ -52,6 +52,13 @@ No physical diagnostic or motor test has been executed.
 
 ## Responsibility and upstream attribution
 
+Subsequent user testing confirmed boot, Wi-Fi and the web interface on the board,
+but the first IOIN diagnostic failed. AI-assisted investigation added transport
+and identity failure details with simulated tests, while retaining HardwareLocked.
+See `docs/tmotor-uart-investigation.md` for the distinction between user-reported
+hardware observations and local build/test evidence. The agent did not flash or
+access hardware; the physical UART failure cause is not yet established.
+
 On 2026-12-25, AI-assisted preflight review found an EN GPIO readback defect:
 ESP-IDF requires the input buffer enabled to read an output pad. The local fix
 and a more accurate SDK fake passed the five host suites and the hardwaretest

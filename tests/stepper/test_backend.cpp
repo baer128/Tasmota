@@ -132,6 +132,35 @@ int main() {
     reset(); tmotor::HardwareBackend b;
     assert(!b.diagnose(1,true).communication && fake::state.writes==0); cleaned();
   }
+  // Distinguish transport failures from valid-but-unacceptable IOIN responses.
+  for(int fault=0;fault<9;++fault) {
+    reset();
+    const char* result="ValidReply";
+    const char* reason="IoinReadFailed";
+    Error expected=Error::CommunicationLost;
+    if(fault==0) { fake::state.no_reply=true; fake::state.no_echo=true; result="NoBytes"; }
+    if(fault==1) { fake::state.address=3; result="EchoOnly"; }
+    if(fault==2) { fake::state.bad_crc=true; result="CrcMismatch"; }
+    if(fault==3) { fake::state.wrong_master=true; result="MasterMismatch"; }
+    if(fault==4) { fake::state.regs[6]=0; reason="VersionMismatch"; expected=Error::DriverUnavailable; }
+    if(fault==5) { fake::state.regs[6]=0x21000005; reason="AddressMismatch"; expected=Error::DriverUnavailable; }
+    if(fault==6) { fake::state.regs[6]=0x21000000; reason="EnnLow"; expected=Error::DriverUnavailable; }
+    if(fault==7) { fake::state.wrong_register=true; result="RegisterMismatch"; }
+    if(fault==8) { fake::state.truncated_reply=true; result="NoValidFrame"; }
+    tmotor::HardwareBackend b;
+    auto d=b.diagnose(0,true);
+    assert(d.error==expected && d.uart_ready && !d.communication && d.cleanup);
+    assert(d.ioin_read==(fault>=4 && fault<=6) && d.read_register==6);
+    assert(!strcmp(d.stage,"Identity") && !strcmp(d.reason,reason) && !strcmp(d.read_result,result));
+    assert(d.rx_bytes==unsigned(fault==0?0:fault==1?4:fault==8?7:12));
+    assert(fake::state.writes==0); cleaned();
+  }
+  {
+    reset(); fake::state.no_echo=true; tmotor::HardwareBackend b;
+    const auto d=b.diagnose(0,true);
+    assert(d.registers && d.ioin_read && d.rx_bytes==8 && d.cleanup);
+    assert(!strcmp(d.read_result,"ValidReply")); cleaned();
+  }
   {
     reset(); fake::state.installed[1]=fake::state.installed[2]=true;
     tmotor::HardwareBackend b;
@@ -159,6 +188,8 @@ int main() {
     pin_conflict=false; CmndStepperHardwareTest();
     assert(strstr(response,"NotSupported_WriteOnly") && strstr(response,"\"HardwareLocked\":true"));
     assert(strstr(response,"\"IRUN\":6") && strstr(response,"\"IHOLD\":2")); cleaned();
+    assert(strstr(response,"\"ReadResult\":\"ValidReply\"") && strstr(response,"\"IOINRead\":true"));
+    assert(strlen(response)<sizeof(response)-1);
     CmndStepperMove(); noMotion();
   }
   for(unsigned i=0;i<160;++i) {

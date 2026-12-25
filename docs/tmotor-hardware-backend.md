@@ -1,5 +1,10 @@
 # T-Motor: echtes Diagnose-Backend mit fester Bewegungssperre
 
+**Nachtrag nach erstem Boardtest:** Boot/WLAN/Web sind benutzerseitig bestätigt,
+TMC-UART noch nicht. Die [Untersuchung des IOIN-Abbruchs](tmotor-uart-investigation.md)
+dokumentiert die neue Trennung zwischen UART-Lesefehlern und DriverUnavailable
+sowie das aktuelle OTA-Artefakt. Ältere Hashes unten sind historische Nachweise.
+
 **Aktualisierung 25.12.2026:** Die [erste Hardwarediagnose](commissioning.md)
 ist jetzt als motorloser Bedienablauf dokumentiert. Ein nachgewiesener Fehler
 der EN-Pegelrücklesung wurde korrigiert (Eingangspuffer aktivieren); die

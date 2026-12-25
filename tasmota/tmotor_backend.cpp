@@ -4,6 +4,7 @@
 #include <TasmotaSerial.h>
 #include <TMCStepper.h>
 #include <driver/gpio.h>
+#include <string.h>
 namespace tmotor {
 using generic_stepper::Config;
 using generic_stepper::Error;
@@ -77,18 +78,29 @@ Error HardwareBackend::reserveUart(const Config& config) {
   uart_pins_ = true;
   if (uart_set_pin(port, TMOTOR_UART_TX, TMOTOR_UART_RX, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) != ESP_OK)
     return Error::UartUnavailable;
+  diagnostic_.uart_ready = true;
   return Error::None;
 }
 
 bool HardwareBackend::readRegister(uint8_t reg, uint32_t& value) {
+  auto& d = diagnostic_;
+  d.read_register = reg;
+  d.rx_bytes = 0;
+  d.read_result = "ReadNotAllowed";
   if (!uart_owned_ || !approved_) return false;
   // IHOLD_IRUN (0x10) is write-only. No cache fallback or invented readback.
   if (reg == 0x10) return false;
   const auto port = uart_port_t(serial_.port);
   uint8_t request[] = {5, config_.uart_address, reg, 0};
   request[3] = crc(request, 3);
-  if (uart_flush_input(port) != ESP_OK || uart_write_bytes(port, request, 4) != 4 ||
-      uart_wait_tx_done(port, pdMS_TO_TICKS(20)) != ESP_OK) return false;
+  d.read_result = "FlushFailed";
+  if (uart_flush_input(port) != ESP_OK) return false;
+  d.read_result = "TxFailed";
+  if (uart_write_bytes(port, request, 4) != 4) return false;
+  d.read_result = "TxTimeout";
+  if (uart_wait_tx_done(port, pdMS_TO_TICKS(20)) != ESP_OK) return false;
+  d.read_result = "NoBytes";
+  bool echo_only = true;
   uint8_t window[8] = {};
   unsigned used = 0;
   const uint32_t begin = millis();
@@ -97,12 +109,25 @@ bool HardwareBackend::readRegister(uint8_t reg, uint32_t& value) {
   while (uint32_t(millis() - begin) < 20) {
     uint8_t b;
     const int count = uart_read_bytes(port, &b, 1, 1);
-    if (count < 0) return false;
+    if (count < 0) { d.read_result = "RxFailed"; return false; }
     if (!count) continue;
+    if (d.rx_bytes >= sizeof(request) || b != request[d.rx_bytes]) echo_only = false;
+    ++d.rx_bytes;
     if (used == 8) { for (unsigned i=1;i<8;++i) window[i-1]=window[i]; --used; }
     window[used++] = b;
-    if (used == 8 && reply(window, reg, value)) return true;
+    if (used == 8 && reply(window, reg, value)) {
+      d.read_result = "ValidReply"; return true;
+    }
+    // Report identifiable invalid replies; keep sliding to allow noise/echo
+    // before a later valid frame. No invalid frame is accepted as IOIN.
+    if (used == 8 && window[0] == 5) {
+      if (window[1] == 0xff && window[2] == reg) d.read_result = "CrcMismatch";
+      else if (crc(window, 7) == window[7])
+        d.read_result = window[1] != 0xff ? "MasterMismatch" : "RegisterMismatch";
+    }
   }
+  if (d.rx_bytes == sizeof(request) && echo_only) d.read_result = "EchoOnly";
+  else if (d.rx_bytes && !strcmp(d.read_result, "NoBytes")) d.read_result = "NoValidFrame";
   return false;
 }
 
@@ -129,8 +154,15 @@ Error HardwareBackend::verifyDriver(const Config& config) {
       config.run_rms_ma != config_.run_rms_ma || config.hold_rms_ma != config_.hold_rms_ma ||
       config.microsteps != config_.microsteps) return Error::InvalidConfig;
   auto& d = diagnostic_;
-  if (!readRegister(0x06, d.ioin) || !addressMatches(d.ioin, config.uart_address)) return Error::DriverUnavailable;
+  d.stage = "Identity";
+  if (!readRegister(0x06, d.ioin)) { d.reason = "IoinReadFailed"; return Error::CommunicationLost; }
+  d.ioin_read = true;
+  if ((d.ioin >> 24) != 0x21) { d.reason = "VersionMismatch"; return Error::DriverUnavailable; }
+  if (((d.ioin >> 2) & 3) != config.uart_address) { d.reason = "AddressMismatch"; return Error::DriverUnavailable; }
+  if (!(d.ioin & 1)) { d.reason = "EnnLow"; return Error::DriverUnavailable; }
   d.communication = true;
+  d.stage = "Registers";
+  d.reason = "RegisterVerificationFailed";
   if (!readRegister(0x00, d.gconf) || !readRegister(0x6c, d.chopconf)) return Error::CommunicationLost;
   // Disable chopper before changing the current source; ENN was verified high.
   if (!checkedWrite(0x6c, d.chopconf & ~15U, true)) return Error::CommunicationLost;
@@ -152,8 +184,10 @@ Error HardwareBackend::verifyDriver(const Config& config) {
       !readRegister(0x6c, d.chopconf) || d.chopconf != chop ||
       !readRegister(0x06, d.ioin) || !addressMatches(d.ioin, config.uart_address) ||
       !readRegister(0x6f, d.drv_status) || !readRegister(0x71, d.pwm_scale)) return Error::CommunicationLost;
-  if (d.drv_status & 0x3fU) return Error::DriverUnavailable; // Temperature/short flags.
+  if (d.drv_status & 0x3fU) { d.reason = "DriverFaultFlags"; return Error::DriverUnavailable; }
   d.registers = true;
+  d.stage = "CurrentPolicy";
+  d.reason = d.current.stealthchop_range ? "None" : "StealthChopRange";
   // Read CS_ACTUAL for diagnosis, but EN-off status cannot prove programmed IRUN/IHOLD.
   return d.current.stealthchop_range ? Error::None : Error::InvalidConfig;
 }
@@ -272,13 +306,22 @@ Diagnostic HardwareBackend::diagnose(uint8_t address, bool physical_checks_confi
   config.uart_address = address;
   config.speed_hz = 1000; config.acceleration = 1000; config.timeout_ms = 5000;
   diagnostic_.current = currentPlan(config.run_rms_ma, config.hold_rms_ma, config.sense_ohm);
-  Error error = halt() ? reserveUart(config) : Error::StopFailed;
+  diagnostic_.stage = "Enable";
+  diagnostic_.reason = "EnableNotHigh";
+  Error error = Error::StopFailed;
+  if (halt()) {
+    diagnostic_.stage = "UartSetup";
+    diagnostic_.reason = "UartSetupFailed";
+    error = reserveUart(config);
+  }
   if (error == Error::None) error = verifyDriver(config);
   // It is safe to exercise allocation only, even when the current-range policy
   // blocks movement. A verified EN-high/TOFF-zero configuration is prerequisite.
   if (diagnostic_.registers) {
     const Error engine = reservePulseEngine(config);
-    if (engine != Error::None) error = engine;
+    if (engine != Error::None) {
+      error = engine; diagnostic_.stage = "RmtAllocation"; diagnostic_.reason = "RmtSetupFailed";
+    }
   }
   diagnostic_.cleanup = release();
   diagnostic_.error = diagnostic_.cleanup ? error : Error::CleanupFailed;

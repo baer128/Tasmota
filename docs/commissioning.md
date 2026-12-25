@@ -1,5 +1,11 @@
 # Erste T-Motor-Hardwarediagnose — ohne angeschlossenen Motor
 
+**Nachtrag:** Boot/WLAN/Web wurden inzwischen vom Benutzer bestätigt. Die erste
+IOIN-Diagnose an Adresse 0 scheiterte. Der [UART-Untersuchungsbericht](tmotor-uart-investigation.md)
+beschreibt die neue Fehleraufteilung und das neu gebaute OTA-Artefakt.
+Die folgenden Image-Hashes gehören zur ursprünglichen Vorbereitung und sind
+keine Prüfsummen des neueren Diagnose-Builds.
+
 Stand: 25.12.2026. Vorbereitung, **keine Durchführung oder Hardwarefreigabe**.
 Der Benutzer meldet einen erkannten ESP32-PICO-D4 mit 4 MB Flash; das Backup
 der Originalfirmware läuft noch. Backup-Abschluss und Boardrevision sind hier

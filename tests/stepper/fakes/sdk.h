@@ -41,7 +41,8 @@ struct State {
   TasmotaUartRegistry registry;
   bool installed[3] = {false,false,false};
   bool channel=false, encoder=false, bad_crc=false, wrong_master=false, bad_gconf=false;
-  bool drop_write=false, force_en_low=false, foreign_install=false;
+  bool drop_write=false, force_en_low=false, foreign_install=false, no_echo=false, no_reply=false;
+  bool wrong_register=false, truncated_reply=false;
   unsigned gpio[40] = {};
   unsigned gpio_mode[40] = {};
   unsigned now=0, enabled=0, transmissions=0, en_low=0, writes=0, gconf_writes=0;
@@ -58,7 +59,7 @@ inline void receiveByte(uint8_t b) {
   if (s.tx.size()<4) return;
   bool write = s.tx[2] & 0x80;
   if (write && s.tx.size()<8) return;
-  for(uint8_t echo:s.tx) s.rx.push_back(echo);
+  if(!s.no_echo) for(uint8_t echo:s.tx) s.rx.push_back(echo);
   uint8_t reg=s.tx[2]&0x7f;
   if(s.tx[1]==s.address) {
     if(write) {
@@ -72,9 +73,9 @@ inline void receiveByte(uint8_t b) {
       s.read_regs.push_back(reg);
       uint32_t v=s.regs[reg];
       if(reg==0 && s.bad_gconf && s.gconf_writes) v ^= 16;
-      uint8_t reply[]={5,uint8_t(s.wrong_master?0:255),reg,uint8_t(v>>24),uint8_t(v>>16),uint8_t(v>>8),uint8_t(v),0};
+      uint8_t reply[]={5,uint8_t(s.wrong_master?0:255),uint8_t(s.wrong_register?reg+1:reg),uint8_t(v>>24),uint8_t(v>>16),uint8_t(v>>8),uint8_t(v),0};
       reply[7]=tmotor::crc(reply,7) ^ (s.bad_crc?1:0);
-      for(uint8_t c:reply) s.rx.push_back(c);
+      if(!s.no_reply) for(unsigned i=0;i<(s.truncated_reply?3U:8U);++i) s.rx.push_back(reply[i]);
     }
   }
   s.tx.clear();
