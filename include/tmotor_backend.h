@@ -7,6 +7,7 @@
 #include <driver/uart.h>
 #include <driver/rmt_tx.h>
 #include <driver/rmt_encoder.h>
+#include <driver/pulse_cnt.h>
 #include "generic_stepper.h"
 #include "tmotor_policy.h"
 #include "tmotor_motion.h"
@@ -44,6 +45,7 @@ class HardwareBackend : public generic_stepper::Backend {
   // Construction is IO-free. Every diagnostic needs a fresh explicit approval.
   Diagnostic diagnose(uint8_t address, bool physical_checks_confirmed, const MotionSettings& settings);
   bool setPins(const Pins& pins);
+  int lastPulseCount() const { return measured_pulses_; } // -1 until a completed count read.
   const Pins& pins() const { return pins_; }
   const Diagnostic& diagnostic() const { return diagnostic_; }
   generic_stepper::Error reserveUart(const generic_stepper::Config&) override;
@@ -63,7 +65,10 @@ class HardwareBackend : public generic_stepper::Backend {
   bool checkedWrite(uint8_t reg, uint32_t value, bool readable);
   bool approved_ = false, en_owned_ = false, uart_owned_ = false, uart_pins_ = false;
   bool step_owned_ = false, rmt_enabled_ = false, cleanup_failed_ = false;
-  rmt_symbol_word_t* pulses_ = nullptr; // Internal RAM; retained until RMT is disabled.
+  pcnt_unit_handle_t counter_ = nullptr;
+  pcnt_channel_handle_t counter_channel_ = nullptr;
+  bool counter_enabled_ = false, counter_running_ = false, counter_watch_ = false;
+  int measured_pulses_ = -1;
   bool motion_ = false, power_ = false, dir_owned_ = false;
   std::atomic<bool> tx_done_{false};
   static bool IRAM_ATTR txDone(rmt_channel_handle_t, const rmt_tx_done_event_data_t*, void* context);

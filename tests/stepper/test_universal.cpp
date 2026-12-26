@@ -35,15 +35,18 @@ void pulseCheck(unsigned count) {
   }
   assert(highs==count);
   const auto& s=TmotorRuntime.settings();
-  assert(ticks==tmotor::jobTicks(count,s.speed,s.accel));
+  uint64_t expected=tmotor::MotionClock/1000;
+  for(unsigned i=0;i<count;++i) expected+=tmotor::motionTicks(i,count,s.speed,s.accel);
+  assert(ticks==expected && ticks<=tmotor::jobTicks(count,s.speed,s.accel));
 }
 void drain() { Xdrv125(FUNC_LOOP); }
 void postDefaults() {
   test_web.verb=HTTP_POST;
   test_web.args={{"token",TmotorBootId},{"confirm","1"},{"Address","3"},{"Rsense","0.12"},
     {"Microsteps","16"},{"Reverse","0"},{"Current","200"},{"HoldCurrent","85"},
-    {"HoldAfterMove","0"},{"CurrentLimit","200"},{"Mode","SpreadCycle"},{"Speed","100"},{"Accel","200"}};
+    {"Interpolation","1"},{"HoldAfterMove","0"},{"CurrentLimit","200"},{"Mode","SpreadCycle"},{"Speed","100"},{"Accel","200"}};
 }
+#ifndef STEPPER_STREAM_SUITE
 int main() {
   fresh(); events.clear();
   tmotor::MotionSettings defaults;
@@ -217,7 +220,7 @@ int main() {
     assert(!TmotorRuntime.settings().hold_after_move);
   }
   expect("HoldAfterMove","1","None");const auto held_file=files[TmotorConfigFile];
-  assert(held_file.find("\"Version\":2")!=std::string::npos);
+  assert(held_file.find("\"Version\":3")!=std::string::npos);
   assert(!strcmp(TmotorRuntime.configure(defaults),"None"));
   Xdrv125(FUNC_PRE_INIT);command("HoldAfterMove");
   assert(!strcmp(response,"{\"StepperHoldAfterMove\":1}") && !TmotorRuntime.enabled());
@@ -296,3 +299,5 @@ int main() {
   fresh();
   puts("PASS: configurable pins, persistent decimal Rsense/current limit/reverse, native web handler validation/authentication, unique job results, deferred SaveData 1 saves, persistent HoldAfterMove, v1 migration, no EN glitch/reinit, hold faults/restart (host SDK/HTTP simulation)");
 }
+
+#endif

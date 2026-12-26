@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <array>
+#include <cassert>
 #include <deque>
 #include <string>
 #include <vector>
@@ -44,7 +45,8 @@ class Stream {
 using esp_err_t = int;
 using uart_port_t = int;
 using gpio_num_t = int;
-constexpr int ESP_OK=0, ESP_FAIL=-1, ESP_ERR_TIMEOUT=2;
+constexpr int ESP_OK=0, ESP_FAIL=-1, ESP_ERR_TIMEOUT=2, ESP_ERR_NO_MEM=3;
+#define SOC_PCNT_SUPPORTED 1
 constexpr int UART_DATA_8_BITS=8, UART_PARITY_DISABLE=0, UART_STOP_BITS_1=1;
 constexpr int UART_HW_FLOWCTRL_DISABLE=0, UART_SCLK_DEFAULT=0, UART_PIN_NO_CHANGE=-1;
 constexpr int GPIO_MODE_INPUT=1, GPIO_MODE_OUTPUT=2, GPIO_MODE_INPUT_OUTPUT=3, RMT_CLK_SRC_DEFAULT=0;
@@ -52,8 +54,16 @@ constexpr int GPIO_MODE_INPUT=1, GPIO_MODE_OUTPUT=2, GPIO_MODE_INPUT_OUTPUT=3, R
 #define IRAM_ATTR
 struct uart_config_t { int baud_rate, data_bits, parity, stop_bits, flow_ctrl, source_clk; };
 using rmt_channel_handle_t = void*;
-using rmt_encoder_handle_t = void*;
-struct rmt_symbol_word_t { unsigned duration0, level0, duration1, level1; };
+enum rmt_encode_state_t {RMT_ENCODING_RESET=0,RMT_ENCODING_COMPLETE=1,RMT_ENCODING_MEM_FULL=2};
+struct rmt_encoder_t {
+ size_t (*encode)(rmt_encoder_t*,rmt_channel_handle_t,const void*,size_t,rmt_encode_state_t*);
+ esp_err_t (*reset)(rmt_encoder_t*);esp_err_t (*del)(rmt_encoder_t*);
+};
+using rmt_encoder_handle_t = rmt_encoder_t*;
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wpedantic"
+union rmt_symbol_word_t { struct { unsigned duration0:15, level0:1, duration1:15, level1:1; }; uint32_t val; };
+#pragma GCC diagnostic pop
 struct rmt_tx_channel_config_t { int gpio_num, clk_src, resolution_hz, mem_block_symbols, trans_queue_depth; };
 struct rmt_copy_encoder_config_t {};
 struct rmt_tx_done_event_data_t { size_t num_symbols; };
@@ -72,6 +82,13 @@ struct State {
   bool spread_changes=false, running=false, follow_en=false;
   std::vector<rmt_symbol_word_t> symbols;
   rmt_tx_event_callbacks_t callbacks{}; void* callback_context=nullptr;
+  bool counter=false,counter_channel=false,counter_enabled=false,counter_running=false;
+  int pulse_count=0,count_offset=0;
+  unsigned encode_budget=0;
+  uint64_t us=1, tick_sum=0;
+  unsigned copy_cost_us=0;
+  bool skip_producer=false, auto_encode=true;
+  rmt_encoder_handle_t active_encoder=nullptr;
   unsigned gpio[40] = {};
   unsigned gpio_mode[40] = {};
   unsigned now=0, enabled=0, transmissions=0, en_low=0, en_high=0, writes=0, gconf_writes=0;
@@ -175,25 +192,63 @@ inline void fakeComplete() {
   fake::state.running=false;
   if(fake::state.callbacks.on_trans_done) fake::state.callbacks.on_trans_done(nullptr,nullptr,fake::state.callback_context);
 }
-inline int rmt_new_copy_encoder(const rmt_copy_encoder_config_t*,void** p) {
+inline size_t fakeCopyEncode(rmt_encoder_t*,void*,const void* data,size_t n,rmt_encode_state_t* state) {
+  assert(n==sizeof(rmt_symbol_word_t));
+  if(!fake::state.encode_budget) { *state=RMT_ENCODING_MEM_FULL;return 0; }
+  const auto symbol=*static_cast<const rmt_symbol_word_t*>(data);
+  fake::state.us+=fake::state.copy_cost_us;
+  fake::state.tick_sum+=symbol.duration0+symbol.duration1;
+  if(fake::state.symbols.size()<200000) fake::state.symbols.push_back(symbol);
+  if(fake::state.counter_running) fake::state.pulse_count+=symbol.level0+symbol.level1;
+  *state=--fake::state.encode_budget ? RMT_ENCODING_COMPLETE : rmt_encode_state_t(RMT_ENCODING_COMPLETE|RMT_ENCODING_MEM_FULL);
+  return 1;
+}
+inline int fakeCopyReset(rmt_encoder_t*) {return ESP_OK;}
+inline int fakeCopyDelete(rmt_encoder_t*) {fake::state.encoder=false;return ESP_OK;}
+inline int rmt_new_copy_encoder(const rmt_copy_encoder_config_t*,rmt_encoder_handle_t* p) {
   if(!fake::ok("rmt_new_copy_encoder")) return ESP_FAIL;
-  *p=&fake::state.encoder; fake::state.encoder=true; return ESP_OK;
+  static rmt_encoder_t copy{fakeCopyEncode,fakeCopyReset,fakeCopyDelete};
+  *p=&copy;fake::state.encoder=true;return ESP_OK;
 }
-inline int rmt_del_encoder(void*) {
+inline int rmt_del_encoder(rmt_encoder_handle_t p) {
   if(!fake::ok("rmt_del_encoder")) return ESP_FAIL;
-  fake::state.encoder=false; return ESP_OK;
+  return p->del(p);
 }
+struct FakeTask {void (*fn)(void*);void* arg;};
+using TaskHandle_t=FakeTask*;
+inline TaskHandle_t& fakeTask() {static TaskHandle_t task=nullptr;return task;}
+constexpr int pdPASS=1;
+struct FakeYield {};
+inline void vTaskDelay(unsigned) {throw FakeYield{};}
+inline void vTaskSuspend(void*) {throw FakeYield{};}
+inline int xPortGetCoreID() {return 1;}
+inline int xTaskCreatePinnedToCore(void(*fn)(void*),const char*,unsigned,void* arg,unsigned,TaskHandle_t* task,int) {
+ if(!fake::ok("xTaskCreatePinnedToCore")) return 0;
+ *task=new FakeTask{fn,arg};fakeTask()=*task;return pdPASS;
+}
+inline void vTaskDelete(TaskHandle_t task) { if(fakeTask()==task) fakeTask()=nullptr;delete task; }
+inline void fakePump() {
+ if(fakeTask() && !fake::state.skip_producer) {try {fakeTask()->fn(fakeTask()->arg);} catch(const FakeYield&) {}}
+}
+inline int64_t esp_timer_get_time() {return fake::state.us;}
+inline bool fakeEncodeChunk(unsigned budget=128) {
+ auto e=fake::state.active_encoder;assert(e);
+ for(unsigned i=0;i<8;++i) fakePump();
+ fake::state.encode_budget=budget;rmt_encode_state_t state=RMT_ENCODING_RESET;
+ e->encode(e,nullptr,nullptr,0,&state);
+ return state&RMT_ENCODING_COMPLETE;
+}
+inline void fakeEncodeAll() {while(!fakeEncodeChunk()) {}}
 inline int rmt_del_channel(void*) {
   if(!fake::ok("rmt_del_channel")) return ESP_FAIL;
   fake::state.channel=false; fake::state.callbacks={}; fake::state.callback_context=nullptr; return ESP_OK;
 }
 inline int rmt_enable(void*) { if(!fake::ok("rmt_enable")) return ESP_FAIL; ++fake::state.enabled; return ESP_OK; }
 inline int rmt_disable(void*) { return fake::ok("rmt_disable")?ESP_OK:ESP_FAIL; }
-inline int rmt_transmit(void*,void*,const void* data,size_t n,const rmt_transmit_config_t*) {
+inline int rmt_transmit(void*,rmt_encoder_handle_t encoder,const void*,size_t,const rmt_transmit_config_t*) {
   if(!fake::ok("rmt_transmit")) return ESP_FAIL;
-  ++fake::state.transmissions;
-  auto p=static_cast<const rmt_symbol_word_t*>(data);
-  fake::state.symbols.assign(p,p+n/sizeof(*p));
+  ++fake::state.transmissions;fake::state.symbols.clear();fake::state.tick_sum=0;fake::state.active_encoder=encoder;
+  if(fake::state.auto_encode) fakeEncodeAll();
   if(!fake::state.running) fakeComplete();
   return ESP_OK;
 }
@@ -201,6 +256,25 @@ inline int rmt_tx_wait_all_done(void*,int timeout) {
   if(timeout!=0 || !fake::ok("rmt_tx_wait_all_done")) return ESP_FAIL;
   return fake::state.running ? ESP_ERR_TIMEOUT : ESP_OK;
 }
+using pcnt_unit_handle_t=void*;
+using pcnt_channel_handle_t=void*;
+struct pcnt_unit_config_t {int high_limit,low_limit;struct {unsigned accum_count;} flags;};
+struct pcnt_chan_config_t {int edge_gpio_num,level_gpio_num;};
+constexpr int PCNT_CHANNEL_EDGE_ACTION_INCREASE=1,PCNT_CHANNEL_EDGE_ACTION_HOLD=0,PCNT_CHANNEL_LEVEL_ACTION_KEEP=0;
+inline int pcnt_new_unit(const pcnt_unit_config_t*,void** p) {if(!fake::ok("pcnt_new_unit"))return ESP_FAIL;fake::state.counter=true;*p=&fake::state.counter;return ESP_OK;}
+inline int pcnt_new_channel(void*,const pcnt_chan_config_t*,void** p) {if(!fake::ok("pcnt_new_channel"))return ESP_FAIL;fake::state.counter_channel=true;*p=&fake::state.counter_channel;return ESP_OK;}
+inline int pcnt_channel_set_edge_action(void*,int,int) {return fake::ok("pcnt_channel_set_edge_action")?ESP_OK:ESP_FAIL;}
+inline int pcnt_channel_set_level_action(void*,int,int) {return fake::ok("pcnt_channel_set_level_action")?ESP_OK:ESP_FAIL;}
+inline int pcnt_unit_add_watch_point(void*,int) {return fake::ok("pcnt_unit_add_watch_point")?ESP_OK:ESP_FAIL;}
+inline int pcnt_unit_remove_watch_point(void*,int) {return fake::ok("pcnt_unit_remove_watch_point")?ESP_OK:ESP_FAIL;}
+inline int pcnt_unit_enable(void*) {if(!fake::ok("pcnt_unit_enable"))return ESP_FAIL;fake::state.counter_enabled=true;return ESP_OK;}
+inline int pcnt_unit_disable(void*) {if(!fake::ok("pcnt_unit_disable"))return ESP_FAIL;fake::state.counter_enabled=false;return ESP_OK;}
+inline int pcnt_unit_start(void*) {if(!fake::ok("pcnt_unit_start"))return ESP_FAIL;fake::state.counter_running=true;return ESP_OK;}
+inline int pcnt_unit_stop(void*) {if(!fake::ok("pcnt_unit_stop"))return ESP_FAIL;fake::state.counter_running=false;return ESP_OK;}
+inline int pcnt_unit_clear_count(void*) {if(!fake::ok("pcnt_unit_clear_count"))return ESP_FAIL;fake::state.pulse_count=0;return ESP_OK;}
+inline int pcnt_unit_get_count(void*,int* count) {if(!fake::ok("pcnt_unit_get_count"))return ESP_FAIL;*count=fake::state.pulse_count+fake::state.count_offset;return ESP_OK;}
+inline int pcnt_del_channel(void*) {if(!fake::ok("pcnt_del_channel"))return ESP_FAIL;fake::state.counter_channel=false;return ESP_OK;}
+inline int pcnt_del_unit(void*) {if(!fake::ok("pcnt_del_unit"))return ESP_FAIL;fake::state.counter=false;return ESP_OK;}
 constexpr int MALLOC_CAP_INTERNAL=1, MALLOC_CAP_8BIT=2;
 inline void* heap_caps_calloc(size_t n,size_t size,int) { return fake::ok("heap_caps_calloc") ? calloc(n,size):nullptr; }
 inline void heap_caps_free(void* p) { free(p); }

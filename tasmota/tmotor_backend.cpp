@@ -7,6 +7,7 @@
 #include <string.h>
 #include <esp_heap_caps.h>
 #include <esp32-hal-uart.h>
+#include "tmotor_stream.h"
 namespace tmotor {
 bool HardwareBackend::setPins(const Pins& pins) {
   if(!pins.distinct() || !GPIO_IS_VALID_OUTPUT_GPIO(pins.step) || !GPIO_IS_VALID_OUTPUT_GPIO(pins.dir) ||
@@ -57,7 +58,13 @@ bool HardwareBackend::complete(bool hold) {
       !tx_done_.load(std::memory_order_acquire)) return false;
   if (rmt_disable(channel_) != ESP_OK) return false;
   rmt_enabled_ = false;
-  if (pulses_) { heap_caps_free(pulses_); pulses_ = nullptr; }
+  if (!reinterpret_cast<StreamEncoder*>(encoder_)->stopProducer()) return false;
+#if SOC_PCNT_SUPPORTED
+  if(counter_running_) {
+    if(pcnt_unit_stop(counter_)!=ESP_OK) return false;
+    counter_running_=false;
+  }
+#endif
   return gpio_get_level(gpio_num_t(pins_.enable)) == 0;
 }
 
@@ -77,7 +84,12 @@ bool HardwareBackend::halt() {
     if (rmt_disable(channel_) == ESP_OK) rmt_enabled_ = false;
     else ok = false;
   }
-  if (!rmt_enabled_ && pulses_) { heap_caps_free(pulses_); pulses_ = nullptr; }
+  if (!rmt_enabled_ && motion_ && encoder_ && !reinterpret_cast<StreamEncoder*>(encoder_)->stopProducer()) ok=false;
+#if SOC_PCNT_SUPPORTED
+  if(counter_running_) {
+    if(pcnt_unit_stop(counter_)==ESP_OK) counter_running_=false; else ok=false;
+  }
+#endif
   return ok;
 }
 
@@ -210,8 +222,8 @@ Error HardwareBackend::verifyDriver(const Config& config) {
   if (!d.current.representable) return Error::InvalidConfig;
   uint32_t mres = 0;
   for (unsigned n = 256; n > config.microsteps; n >>= 1) ++mres;
-  const uint32_t mask = 15U | (15U<<24) | (1U<<17) | (1U<<29);
-  const uint32_t chop = ((motion_ ? 0x10010053U : d.chopconf) & ~mask) | (mres<<24) | (uint32_t(d.current.vsense)<<17);
+  const uint32_t mask = 15U | (15U<<24) | (1U<<17) | (1U<<29) | (1U<<28);
+  const uint32_t chop = ((motion_ ? 0x10010053U : d.chopconf) & ~mask) | (mres<<24) | (uint32_t(d.current.vsense)<<17) | (uint32_t(config.interpolate)<<28);
   if (!checkedWrite(0x6c, chop, true)) return Error::CommunicationLost;
   // Preload only, while EN=HIGH and TOFF=0. This NEVER authorizes coil current.
   const uint32_t current = (1U<<16) | (uint32_t(d.current.irun)<<8) | d.current.ihold;
@@ -246,15 +258,31 @@ Error HardwareBackend::reservePulseEngine(const Config&) {
   cfg.gpio_num = gpio_num_t(pins_.step);
   cfg.clk_src = RMT_CLK_SRC_DEFAULT;
   cfg.resolution_hz = MotionClock;
-  cfg.mem_block_symbols = 64;
+  cfg.mem_block_symbols = motion_ ? 256 : 64;
   cfg.trans_queue_depth = 1;
   step_owned_ = true; // A failed allocator may have touched the output pin.
   if (rmt_new_tx_channel(&cfg, &channel_) != ESP_OK) return Error::EngineUnavailable;
   rmt_copy_encoder_config_t enc{};
-  if (rmt_new_copy_encoder(&enc, &encoder_) != ESP_OK) return Error::EngineUnavailable;
+  if ((motion_ ? newStreamEncoder(&encoder_) : rmt_new_copy_encoder(&enc, &encoder_)) != ESP_OK) return Error::EngineUnavailable;
   // No task, callback, rmt_enable or transmission in diagnostics. All resource
   // handles are checked and later deleted in reverse allocation order.
   if (motion_) {
+#if SOC_PCNT_SUPPORTED
+    pcnt_unit_config_t unit{};unit.high_limit=30000;unit.low_limit=-30000;unit.flags.accum_count=1;
+    if(pcnt_new_unit(&unit,&counter_)!=ESP_OK) return Error::EngineUnavailable;
+    // Append input sensing to the already configured RMT output, don't reset
+    // the GPIO matrix or call pinMode after the RMT route was established.
+    pcnt_chan_config_t input{};input.edge_gpio_num=pins_.step;input.level_gpio_num=-1;
+    if(pcnt_new_channel(counter_,&input,&counter_channel_)!=ESP_OK ||
+       pcnt_channel_set_edge_action(counter_channel_,PCNT_CHANNEL_EDGE_ACTION_INCREASE,PCNT_CHANNEL_EDGE_ACTION_HOLD)!=ESP_OK ||
+       pcnt_channel_set_level_action(counter_channel_,PCNT_CHANNEL_LEVEL_ACTION_KEEP,PCNT_CHANNEL_LEVEL_ACTION_KEEP)!=ESP_OK ||
+       pcnt_unit_add_watch_point(counter_,30000)!=ESP_OK) return Error::EngineUnavailable;
+    counter_watch_=true;
+    if(pcnt_unit_enable(counter_)!=ESP_OK) return Error::EngineUnavailable;
+    counter_enabled_=true;
+#else
+    return Error::EngineUnavailable; // Physical pulse-count verification required.
+#endif
     rmt_tx_event_callbacks_t callbacks{};
     callbacks.on_trans_done = txDone;
     if (rmt_tx_register_event_callbacks(channel_, &callbacks, this) != ESP_OK) return Error::EngineUnavailable;
@@ -268,6 +296,16 @@ bool HardwareBackend::release() {
   bool ok = (!approved_ && !en_owned_) || halt();
   if (rmt_enabled_) ok = false; // Keep encoder/channel alive if disable failed.
   if (!rmt_enabled_) {
+#if SOC_PCNT_SUPPORTED
+    if(counter_enabled_ && !counter_running_) {
+      if(pcnt_unit_disable(counter_)==ESP_OK) counter_enabled_=false; else ok=false;
+    }
+    if(!counter_enabled_) {
+      if(counter_watch_) { if(pcnt_unit_remove_watch_point(counter_,30000)==ESP_OK) counter_watch_=false; else ok=false; }
+      if(counter_channel_) { if(pcnt_del_channel(counter_channel_)==ESP_OK) counter_channel_=nullptr; else ok=false; }
+      if(counter_ && !counter_channel_ && !counter_watch_) { if(pcnt_del_unit(counter_)==ESP_OK) counter_=nullptr; else ok=false; }
+    }
+#endif
     if (encoder_) {
       if (rmt_del_encoder(encoder_) == ESP_OK) encoder_ = nullptr;
       else ok = false;
@@ -358,47 +396,25 @@ Error HardwareBackend::monitor() {
 }
 
 bool HardwareBackend::start(int32_t pulses) {
-  if (!motion_ || !power_ || !approved_ || !channel_ || !encoder_ || rmt_enabled_ || pulses_ ||
+  if (!motion_ || !power_ || !approved_ || !channel_ || !encoder_ || rmt_enabled_ ||
       !pulses || pulses < -int32_t(MaxJobPulses) || pulses > int32_t(MaxJobPulses)) return false;
-  const unsigned count = pulses < 0 ? unsigned(-pulses) : unsigned(pulses);
-  if (!jobTicks(count, config_.speed_hz, config_.acceleration)) return false;
-  // Leading LOW setup symbol; long intervals are split into LOW-only symbols.
-  // Allocate exact size in internal RAM; no flash/PSRAM-backed encoder payload.
-  size_t symbols = 1;
-  for (unsigned i=0;i<count;++i) {
-    uint32_t low = motionTicks(i,count,config_.speed_hz,config_.acceleration)-4;
-    ++symbols;
-    if (low > 32767) symbols += (low-32767+65533)/65534;
-  }
-  pulses_ = static_cast<rmt_symbol_word_t*>(heap_caps_calloc(symbols,sizeof(*pulses_), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-  if (!pulses_) return false;
-  size_t out=0;
-  pulses_[out].duration0=500; pulses_[out++].duration1=500; // DIR/EN setup >=1 ms.
-  for (unsigned i=0;i<count;++i) {
-    uint32_t low = motionTicks(i,count,config_.speed_hz,config_.acceleration)-4;
-    // Place the rising edge AFTER its ramp interval, not at job submission.
-    const uint32_t first = low>32767 ? (low==32768 ? 32766 : 32767) : low;
-    low-=first;
-    while(low) {
-      auto& rest=pulses_[out++];
-      const uint32_t span = low>65534 ? (low==65535 ? 65533 : 65534) : low;
-      rest.duration0=span/2; rest.duration1=span-span/2; low-=span;
-    }
-    auto& p = pulses_[out++];
-    p.duration0=first; p.level1=1; p.duration1=4;
-  }
-  if (out != symbols) { halt(); return false; }
+  auto* stream=reinterpret_cast<StreamEncoder*>(encoder_);
+  if(!stream->begin(pulses<0 ? -pulses : pulses,config_.speed_hz,config_.acceleration)) { halt();return false; }
   if (gpio_set_level(gpio_num_t(pins_.dir), (pulses > 0) != config_.reverse) != ESP_OK) { halt(); return false; }
+#if SOC_PCNT_SUPPORTED
+  if(pcnt_unit_clear_count(counter_)!=ESP_OK || pcnt_unit_start(counter_)!=ESP_OK) { halt();return false; }
+  counter_running_=true;measured_pulses_=-1;
+#endif
   if (rmt_enable(channel_) != ESP_OK) { halt(); return false; }
   rmt_enabled_ = true;
   tx_done_.store(false, std::memory_order_relaxed);
   rmt_transmit_config_t cfg{};
   cfg.flags.eot_level = 0;
   cfg.flags.queue_nonblocking = 1;
-  if (rmt_transmit(channel_, encoder_, pulses_, symbols * sizeof(*pulses_), &cfg) != ESP_OK) {
+  requested_ = pulses;
+  if (rmt_transmit(channel_, encoder_, stream, sizeof(*stream), &cfg) != ESP_OK) {
     halt(); return false;
   }
-  requested_ = pulses;
   return true;
 }
 bool IRAM_ATTR HardwareBackend::txDone(rmt_channel_handle_t, const rmt_tx_done_event_data_t*, void* context) {
@@ -408,13 +424,24 @@ bool IRAM_ATTR HardwareBackend::txDone(rmt_channel_handle_t, const rmt_tx_done_e
 generic_stepper::Sample HardwareBackend::sample() {
   generic_stepper::Sample result;
   if (!motion_ || !power_ || !rmt_enabled_) { result.error = Error::NotReady; return result; }
+  const uint32_t fault=reinterpret_cast<StreamEncoder*>(encoder_)->fault.load(std::memory_order_acquire);
+  if(fault) { result.error=fault==2 ? Error::TimingViolation : Error::StreamUnderrun; return result; }
   // Do not call wait_all_done on every loop: the SDK logs each pending timeout.
   if (!tx_done_.load(std::memory_order_acquire)) { result.running = true; return result; }
   const esp_err_t status = rmt_tx_wait_all_done(channel_, 0);
   result.running = status == ESP_ERR_TIMEOUT;
   if (status != ESP_OK && status != ESP_ERR_TIMEOUT) result.error = Error::EngineFailed;
-  // Only successful completion proves the requested pulse count; aborts remain uncertain.
-  result.executed_pulses = status == ESP_OK ? requested_ : 0;
+  if(status==ESP_OK) {
+#if SOC_PCNT_SUPPORTED
+    if(pcnt_unit_stop(counter_)!=ESP_OK) { result.error=Error::EngineFailed;return result; }
+    counter_running_=false;
+    if(pcnt_unit_get_count(counter_,&measured_pulses_)!=ESP_OK || measured_pulses_<0 ||
+       measured_pulses_ != (requested_<0 ? -requested_:requested_)) { result.error=Error::PositionMismatch;return result; }
+    result.executed_pulses=requested_<0 ? -measured_pulses_:measured_pulses_;
+#else
+    result.error=Error::EngineFailed;
+#endif
+  }
   return result;
 }
 
@@ -433,6 +460,7 @@ Diagnostic HardwareBackend::diagnose(uint8_t address, bool physical_checks_confi
   config.sense_ohm = settings.rsense_uohm / 1000000.0f;
   config.run_rms_ma = settings.run;
   config.hold_rms_ma = settings.hold;
+  config.interpolate = settings.interpolate;
   config.motor_limit_rms_ma = settings.run; // Diagnostic cap, not motor rating.
   config.microsteps = settings.microsteps;
   config.uart_address = address;

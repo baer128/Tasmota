@@ -82,9 +82,9 @@ int main() {
     v = config(); v.microsteps = 0; add(v);
     v = config(); v.microsteps = 512; add(v);
     v = config(); v.uart_address = 4; add(v);
-    v = config(); v.speed_hz = 100001; add(v);
+    v = config(); v.speed_hz = 200001; add(v);
     v = config(); v.acceleration = 0; add(v);
-    v = config(); v.timeout_ms = UINT32_MAX; add(v);
+    v = config(); v.timeout_ms = UINT64_MAX; add(v);
     v = config(); v.timeout_ms = 0; add(v);
     for (auto bad : invalid) { assert(c.initialize(bad) == Error::InvalidConfig); }
     assert(f.calls.empty());

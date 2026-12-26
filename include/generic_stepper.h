@@ -12,7 +12,7 @@ enum class Error : uint8_t {
   NotReady, PositionUnknown, InvalidMove, Busy, CompletionPending,
   UartUnavailable, DriverUnavailable, EngineUnavailable, CleanupFailed,
   StartFailed, CommunicationLost, EngineFailed, Timeout, Stopped, StopFailed,
-  PositionMismatch
+  PositionMismatch, StreamUnderrun, TimingViolation
 };
 enum class State : uint8_t { Locked, Uninitialized, Ready, Moving, Fault };
 
@@ -24,9 +24,10 @@ struct Config {
   uint16_t microsteps = 16;
   uint32_t speed_hz = 0;        // STEP pulses per second.
   uint32_t acceleration = 0;    // STEP pulses per second squared.
-  uint32_t timeout_ms = 0;
+  uint64_t timeout_ms = 0;
   bool reverse = false;
   bool hold_after_move = false;
+  bool interpolate = true;
   uint8_t uart_address = 0;
 };
 
@@ -78,7 +79,7 @@ class Controller {
   Controller& operator=(const Controller&) = delete;
   Error initialize(const Config& config);
   Error reference(int64_t pulse_position); // Manual software reference, no sensor claim.
-  Error move(uint32_t job_id, int32_t pulses, uint32_t now_ms);
+  Error move(uint32_t job_id, int32_t pulses, uint32_t now_ms, uint64_t timeout_ms = 0);
   Error stop();
   Error shutdown(); // Release safely; permits explicit reinitialization after a fault.
   void poll(uint32_t now_ms);
@@ -100,7 +101,8 @@ class Controller {
   bool position_known_ = false;
   int64_t position_ = 0;
   int64_t target_ = 0;
-  uint32_t started_ms_ = 0;
+  uint32_t last_ms_ = 0;
+  uint64_t elapsed_ms_ = 0, timeout_ms_ = 0;
   Completion completion_;
   bool completion_pending_ = false;
 };

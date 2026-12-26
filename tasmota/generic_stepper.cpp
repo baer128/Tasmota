@@ -17,9 +17,9 @@ bool Controller::validConfig(const Config& c) {
       c.run_rms_ma > 0 && c.run_rms_ma <= c.motor_limit_rms_ma &&
       c.hold_rms_ma <= c.run_rms_ma && c.microsteps > 0 && c.microsteps <= 256 &&
       (c.microsteps & (c.microsteps - 1)) == 0 && c.uart_address <= 3 &&
-      c.speed_hz > 0 && c.speed_hz <= 100000 &&
+      c.speed_hz > 0 && c.speed_hz <= 200000 &&
       c.acceleration > 0 && c.acceleration <= 1000000 &&
-      c.timeout_ms > 0 && c.timeout_ms <= INT32_MAX;
+      c.timeout_ms > 0 && c.timeout_ms <= INT64_MAX;
 }
 
 Error Controller::shutdown() {
@@ -73,7 +73,7 @@ Error Controller::reference(int64_t pulse_position) {
   return Error::None;
 }
 
-Error Controller::move(uint32_t job_id, int32_t pulses, uint32_t now_ms) {
+Error Controller::move(uint32_t job_id, int32_t pulses, uint32_t now_ms, uint64_t timeout_ms) {
   if (state_ == State::Locked) { return Error::HardwareLocked; }
   if (busy()) { return Error::Busy; }
   if (state_ != State::Ready) { return Error::NotReady; }
@@ -88,7 +88,7 @@ Error Controller::move(uint32_t job_id, int32_t pulses, uint32_t now_ms) {
   completion_.job_id = job_id;
   completion_.requested_pulses = pulses;
   completion_.result = Error::None;
-  started_ms_ = now_ms;
+  last_ms_ = now_ms; elapsed_ms_ = 0; timeout_ms_ = timeout_ms ? timeout_ms : config_.timeout_ms;
   state_ = State::Moving;
   if (!backend_->start(pulses)) {
     failMotion(Error::StartFailed);
@@ -123,7 +123,8 @@ Error Controller::stop() {
 void Controller::poll(uint32_t now_ms) {
   if (!busy()) { return; }
   // Unsigned elapsed time handles one millis() wrap; poll regularly.
-  if (static_cast<uint32_t>(now_ms - started_ms_) >= config_.timeout_ms) {
+  elapsed_ms_ += uint32_t(now_ms-last_ms_); last_ms_=now_ms;
+  if (elapsed_ms_ >= timeout_ms_) {
     failMotion(Error::Timeout);
     return;
   }
@@ -187,7 +188,7 @@ const char* errorName(Error error) {
     STEPPER_ERROR_NAME(StartFailed) STEPPER_ERROR_NAME(CommunicationLost)
     STEPPER_ERROR_NAME(EngineFailed) STEPPER_ERROR_NAME(Timeout)
     STEPPER_ERROR_NAME(Stopped) STEPPER_ERROR_NAME(StopFailed)
-    STEPPER_ERROR_NAME(PositionMismatch)
+    STEPPER_ERROR_NAME(PositionMismatch) STEPPER_ERROR_NAME(StreamUnderrun) STEPPER_ERROR_NAME(TimingViolation)
 #undef STEPPER_ERROR_NAME
   }
   return "Unknown";

@@ -36,7 +36,9 @@ void pulseCheck(unsigned count) {
   }
   assert(highs==count);
   const auto& s=TmotorRuntime.settings();
-  assert(ticks==tmotor::jobTicks(count,s.speed,s.accel));
+  uint64_t expected=tmotor::MotionClock/1000;
+  for(unsigned i=0;i<count;++i) expected+=tmotor::motionTicks(i,count,s.speed,s.accel);
+  assert(ticks==expected && ticks<=tmotor::jobTicks(count,s.speed,s.accel));
 }
 int main() {
   assert(fake::state.calls.empty());
@@ -53,7 +55,7 @@ int main() {
     command(name); assert(strstr(response,"\"Stepper\""));
   }
   fresh();
-  expect("Speed","0","SpeedRange"); expect("Speed","10001","SpeedRange");
+  expect("Speed","0","SpeedRange"); expect("Speed","200001","SpeedRange");
   expect("Speed","1","None"); expect("Speed","10000","None");
   expect("Speed","100","None");
   expect("Accel","0","AccelRange"); expect("Accel","1000001","AccelRange");
@@ -62,7 +64,7 @@ int main() {
   expect("Speed","1","None");
   for(const char* v:{"1","2","4","8","16","32","64","128","256"}) expect("Microsteps",v,"None");
   expect("Accel","1000000","None"); expect("Accel","1000001","AccelRange");
-  expect("Speed","10000","None"); expect("Speed","10001","SpeedRange");
+  expect("Speed","10000","None"); expect("Speed","200001","SpeedRange");
   expect("Microsteps","16","None"); expect("Accel","200","None"); expect("Speed","100","None");
   expect("Current","28","CurrentRange"); expect("Current","1001","CurrentRange");
   expect("HoldCurrent","28","HoldCurrentRange"); expect("HoldCurrent","201","HoldCurrentRange");
@@ -80,7 +82,7 @@ int main() {
   assert((fake::state.regs[0x6c]&15)==3 && fake::state.regs[0x22]==0 && fake::state.regs[0x10]==0x10602);
   expect("Speed","90","DisableBeforeConfig"); expect("Reset","","DisableBeforeReset");
   expect("HardwareTest","3 CONFIRM_POWER_WIRING_EN","DisableBeforeDiagnosis");
-  expect("Move","4097","MovePulseLimit"); expect("Move","-4097","MovePulseLimit"); expect("Move","0","InvalidMove");
+  expect("Move","2147450880","MovePulseLimit"); expect("Move","-2147450880","MovePulseLimit"); expect("Move","0","InvalidMove");
   fake::state.running=true;
   expect("Move","10","\"Accepted\":true"); pulseCheck(10);
   expect("Move","-10","Busy"); expect("Reset","","Busy"); expect("Speed","80","Busy");
@@ -99,7 +101,7 @@ int main() {
   expect("Reset","","None");
   // Long low-rate intervals use LOW-only continuation symbols without extra STEP edges.
   fresh(); expect("Speed","1","None"); expect("Accel","1","None"); expect("Microsteps","1","None");
-  expect("Enable","1","None"); expect("Move","120","MoveDurationLimit");
+  expect("Enable","1","None"); assert(tmotor::jobTicks(120,1,1)>120ULL*tmotor::MotionClock);
   expect("Move","2","true"); pulseCheck(2); Xdrv125(FUNC_LOOP);
   // New motor/pin/transport faults stop immediately and invalidate position.
   for(const char* failure:{"uart_read_bytes","rmt_tx_wait_all_done"}) {
@@ -115,7 +117,7 @@ int main() {
     fresh(); fake::state.fail=failure; command("Enable","1");
     assert(!TmotorRuntime.enabled() && fake::state.transmissions==0 && fake::state.en_low==0);
   }
-  for(const char* failure:{"heap_caps_calloc","rmt_enable","rmt_transmit"}) {
+  for(const char* failure:{"xTaskCreatePinnedToCore","rmt_enable","rmt_transmit"}) {
     fresh(); expect("Enable","1","None"); fake::state.fail=failure; expect("Move","10","StartFailed");
     assert(fake::state.gpio[2]==1 && !TmotorRuntime.positionValid());
   }
@@ -149,7 +151,7 @@ int main() {
     pulseCheck(1); Xdrv125(FUNC_LOOP); assert(TmotorRuntime.position()==1);
     command("Status");
     assert(strstr(response,"\"Unit\":\"Microsteps\""));
-    assert(strstr(response,"\"MaxMoveMicrosteps\":4096"));
+    assert(strstr(response,"\"MaxMoveMicrosteps\":2147450879"));
     assert(strstr(response,"\"SpeedUnit\":\"Microsteps/s\""));
     assert(strstr(response,"\"AccelUnit\":\"Microsteps/s^2\""));
   }
@@ -161,7 +163,7 @@ int main() {
     expect("Enable","1","None"); expect("Move","200","true"); pulseCheck(200);
     uint64_t ticks=0;
     for(const auto& symbol:fake::state.symbols) ticks+=symbol.duration0+symbol.duration1;
-    assert(ticks>=2501000 && ticks<=2501200);
+    assert(ticks>=20008000 && ticks<=20008200);
     if(baseline.empty()) baseline=fake::state.symbols;
     assert(baseline.size()==fake::state.symbols.size());
     for(size_t i=0;i<baseline.size();++i) {
@@ -170,7 +172,7 @@ int main() {
     }
     Xdrv125(FUNC_LOOP); assert(TmotorRuntime.position()==200);
     expect("Speed","1","None"); expect("Accel","1","None");
-    expect("Enable","1","None"); expect("Move","120","MoveDurationLimit");
+    expect("Enable","1","None"); assert(tmotor::jobTicks(120,1,1)>120ULL*tmotor::MotionClock);
     expect("Move","2","true"); pulseCheck(2); Xdrv125(FUNC_LOOP);
     expect("Speed","10000","None"); expect("Accel","1000000","None");
     expect("Enable","1","None"); expect("Move","4096","true"); pulseCheck(4096);

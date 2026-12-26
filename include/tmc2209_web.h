@@ -13,7 +13,7 @@ void HandleTmc2209() {
     if(Webserver->arg("token")!=TmotorBootId || Webserver->arg("confirm")!="1") message="ConfirmationRequired";
     else {
       auto next=TmotorRuntime.settings();
-      const char* keys[]={"Address","Rsense","Microsteps","Reverse","Current","HoldCurrent","CurrentLimit","Mode","Speed","Accel","HoldAfterMove"};
+      const char* keys[]={"Address","Rsense","Microsteps","Reverse","Current","HoldCurrent","CurrentLimit","Mode","Speed","Accel","HoldAfterMove","Interpolation"};
       for(const char* key:keys) {
         if(!Webserver->hasArg(key)) { message="MissingParameter"; break; }
         String value=Webserver->arg(key);
@@ -35,11 +35,12 @@ void HandleTmc2209() {
   for(unsigned n=1;n<=256;n*=2) WSContentSend_P(PSTR("<option value='%u'%s>%u</option>"),n,n==s.microsteps?" selected":"",n);
   WSContentSend_P(PSTR("</select></p><p><label>Reverse physical direction</label><select name='Reverse'><option value='0'%s>Off</option><option value='1'%s>On</option></select></p>"),s.reverse?"":" selected",s.reverse?" selected":"");
   WSContentSend_P(PSTR("<p><label>Hold after completed move</label><select name='HoldAfterMove'><option value='0'%s>Off (disable motor)</option><option value='1'%s>On (hold current)</option></select></p>"),s.hold_after_move?"":" selected",s.hold_after_move?" selected":"");
+  WSContentSend_P(PSTR("<p><label>MicroPlyer interpolation to 256</label><select name='Interpolation'><option value='0'%s>Off</option><option value='1'%s>On</option></select></p>"),s.interpolate?"":" selected",s.interpolate?" selected":"");
   TmotorWebNumber("CurrentLimit","Motor/board current limit (mA RMS)",s.current_limit,29,1000);
   TmotorWebNumber("Current","Run current (mA RMS)",s.run,29,1000);
   TmotorWebNumber("HoldCurrent","Hold current (mA RMS)",s.hold,29,1000);
   WSContentSend_P(PSTR("<p><label>Chopper mode</label><select id='Mode' name='Mode'><option value='SpreadCycle'%s>SpreadCycle</option><option value='StealthChop'%s>StealthChop</option></select></p>"),s.spread?" selected":"",s.spread?"":" selected");
-  TmotorWebNumber("Speed","Speed (microsteps/s)",s.speed,1,10000);
+  TmotorWebNumber("Speed","Speed (microsteps/s)",s.speed,1,tmotor::MaxSpeed);
   TmotorWebNumber("Accel","Acceleration (microsteps/s squared)",s.accel,1,1000000);
   const auto plan=tmotor::motionCurrent(s);
   WSContentSend_P(PSTR("<p>Nominal current (not measured): run %u uA, hold %u uA; IRUN %u, IHOLD %u, VSENSE %u.</p><p><label><input name='confirm' type='checkbox' value='1' required>I checked R_SENSE and the current limit for this board and motor.</label></p><p id='tcerror'></p><button type='submit'%s>Save configuration</button></form></fieldset>"),

@@ -63,9 +63,9 @@ class Runtime {
     c.sense_ohm=settings_.rsense_uohm/1000000.0f;
     c.run_rms_ma=settings_.run; c.hold_rms_ma=settings_.hold;
     c.motor_limit_rms_ma=settings_.current_limit;
-    c.hold_after_move=settings_.hold_after_move;
+    c.hold_after_move=settings_.hold_after_move; c.interpolate=settings_.interpolate;
     c.microsteps=settings_.microsteps; c.uart_address=settings_.address; c.reverse=settings_.reverse;
-    c.speed_hz=settings_.speed; c.acceleration=settings_.accel; c.timeout_ms=122000;
+    c.speed_hz=settings_.speed; c.acceleration=settings_.accel; c.timeout_ms=5000;
     auto e=controller_.initialize(c);
     if(e==generic_stepper::Error::None) e=controller_.reference(0);
     if(e==generic_stepper::Error::None) e=hardware_.powerOn();
@@ -94,12 +94,12 @@ class Runtime {
     if(pending_) return "CompletionPending";
     if(!known_) return "PositionUnknown_ResetRequired";
     if(!enabled_) return "EnableRequired";
-    if(!pulses || pulses < -int32_t(MaxJobPulses) || pulses > int32_t(MaxJobPulses)) return "MovePulseLimit_4096";
+    if(!pulses || pulses < -int32_t(MaxJobPulses) || pulses > int32_t(MaxJobPulses)) return "MovePulseLimit_2147450879";
     if((pulses>0 && position_>INT64_MAX-pulses) || (pulses<0 && position_<INT64_MIN-int64_t(pulses))) return "PositionOverflow";
-    if(!jobTicks(pulses<0 ? -pulses:pulses,settings_.speed,settings_.accel)) return "MoveDurationLimit_120s";
+    const uint64_t duration_ms=jobTicks(pulses<0 ? -pulses:pulses,settings_.speed,settings_.accel)/(MotionClock/1000)+1;
     if(job_id_==UINT32_MAX) return "MoveIdExhausted_RestartRequired";
     requested_=pulses; ++job_id_; active_=true;
-    const auto e=controller_.move(job_id_,pulses,millis());
+    const auto e=controller_.move(job_id_,pulses,millis(),duration_ms+duration_ms/100+5000);
     if(e!=generic_stepper::Error::None) return finish(generic_stepper::errorName(e));
     return error_="None";
   }
