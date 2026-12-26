@@ -77,9 +77,9 @@ int main() {
   assert((fake::state.regs[0x6c]&15)==3 && fake::state.regs[0x22]==0 && fake::state.regs[0x10]==0x10602);
   expect("Speed","90","DisableBeforeConfig"); expect("Reset","","DisableBeforeReset");
   expect("HardwareTest","3 CONFIRM_POWER_WIRING_EN","DisableBeforeDiagnosis");
-  expect("Move","257","MovePulseLimit"); expect("Move","0","InvalidMove");
+  expect("Move","4097","MovePulseLimit"); expect("Move","-4097","MovePulseLimit"); expect("Move","0","InvalidMove");
   fake::state.running=true;
-  expect("Move","10","\"Accepted\":true"); pulseCheck(160);
+  expect("Move","10","\"Accepted\":true"); pulseCheck(10);
   expect("Move","-10","Busy"); expect("Reset","","Busy"); expect("Speed","80","Busy");
   for(unsigned i=0;i<10;++i) { fake::state.now+=101; Xdrv125(FUNC_LOOP); assert(TmotorRuntime.busy()); }
   assert(!TmotorRuntime.positionValid());
@@ -89,7 +89,7 @@ int main() {
   expect("Move","-10","EnableRequired"); expect("Enable","1","None");
   expect("Move","-10","\"Accepted\":true"); assert(fake::state.gpio[TMOTOR_DIR]==0);
   Xdrv125(FUNC_LOOP); assert(TmotorRuntime.position()==0);
-  expect("Enable","1","None"); fake::state.running=true; expect("Move","256","true"); pulseCheck(4096);
+  expect("Enable","1","None"); fake::state.running=true; expect("Move","4096","true"); pulseCheck(4096);
   expect("Stop","","Stopped"); assert(!TmotorRuntime.positionValid() && fake::state.gpio[TMOTOR_ENABLE]==1);
   expect("Enable","1","PositionUnknown"); expect("Reset","","None");
   expect("Enable","1","None"); expect("Move","1","true"); expect("Enable","0","Stopped");
@@ -138,8 +138,16 @@ int main() {
   for(const char* micro:{"1","16","256"}) {
     fresh(); expect("Speed","30","None"); expect("Microsteps",micro,"None");
     expect("Enable","1","None"); expect("Move","10","true");
-    pulseCheck(10*TmotorRuntime.settings().microsteps); Xdrv125(FUNC_LOOP);
+    pulseCheck(10); Xdrv125(FUNC_LOOP);
     assert(TmotorRuntime.position()==10);
+    expect("Enable","1","None"); expect("Move","-10","true");
+    pulseCheck(10); Xdrv125(FUNC_LOOP); assert(TmotorRuntime.position()==0);
+    expect("Enable","1","None"); expect("Move","1","true");
+    pulseCheck(1); Xdrv125(FUNC_LOOP); assert(TmotorRuntime.position()==1);
+    command("Status");
+    assert(strstr(response,"\"Unit\":\"Microsteps\""));
+    assert(strstr(response,"\"MaxMoveMicrosteps\":4096"));
+    assert(strstr(response,"\"SpeedUnit\":\"FullSteps/s\""));
   }
   fresh(); expect("Current","260","None"); expect("Mode","StealthChop","None");
   expect("Enable","1","None"); assert(!tmotor::spreadCycleSelected(fake::state.regs[0],fake::state.regs[6]));
@@ -152,5 +160,5 @@ int main() {
       assert(a>=2 && (a>b?a-b:b-a)<=1);
     }
   }
-  puts("PASS: all motion commands/ranges, full-step conversion, current quantization, asynchronous RMT ramp, reversal, stop, reset, faults, cleanup, restart hooks (simulated IO)");
+  puts("PASS: all motion commands/ranges, microstep move units, current quantization, asynchronous RMT ramp, reversal, stop, reset, faults, cleanup, restart hooks (simulated IO)");
 }

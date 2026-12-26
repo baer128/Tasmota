@@ -73,17 +73,17 @@ class Runtime {
     position_=0; requested_=0; known_=true;
     return error_="None";
   }
-  const char* move(int32_t steps) {
+  const char* move(int32_t pulses) {
     if (busy()) return "Busy";
     if (!known_) return "PositionUnknown_ResetRequired";
     if (!enabled_) return "EnableRequired";
-    const int32_t limit=MaxJobPulses/settings_.microsteps;
-    if(!steps || steps < -limit || steps > limit) return "MovePulseLimit_4096";
-    if ((steps>0 && position_>INT64_MAX-steps) || (steps<0 && position_<INT64_MIN-int64_t(steps))) return "PositionOverflow";
-    const int32_t pulses=steps*settings_.microsteps;
+    const int32_t limit=MaxJobPulses;
+    if(!pulses || pulses < -limit || pulses > limit) return "MovePulseLimit_4096";
+    if ((pulses>0 && position_>INT64_MAX-pulses) || (pulses<0 && position_<INT64_MIN-int64_t(pulses))) return "PositionOverflow";
+    // Move and position count STEP pulses; only speed/acceleration use full steps.
     if (!jobTicks(pulses<0 ? -pulses:pulses,settings_.speed*settings_.microsteps,
                   settings_.accel*settings_.microsteps)) return "MoveDurationLimit_120s";
-    requested_=steps;
+    requested_=pulses;
     const auto e=controller_.move(1,pulses,millis()); // One job, no queue or re-entrant owner.
     if(e!=generic_stepper::Error::None) {
       known_=false; enabled_=false;

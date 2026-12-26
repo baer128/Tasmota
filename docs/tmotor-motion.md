@@ -1,12 +1,17 @@
 # T-Motor: explizite Motorsteuerung per Konsole
 
-Stand: 25.12.2026. **Dieser Build ist erstmals bewegungsfähig.** Er ersetzt die
+Stand: 26.12.2026. **Dieser Build ist erstmals bewegungsfähig.** Er ersetzt die
 permanente Bewegungssperre der älteren Diagnose-Builds auf ausdrücklichen Auftrag.
 Der Dateiname `tasmota32-tmotor-hwtest` bleibt aus Kompatibilitätsgründen erhalten.
 Keine eigenen Hardwaretests, Flashvorgänge oder Pushes wurden durchgeführt.
 Benutzerseitig bestätigt sind bisher UART-Adresse 3, Registerkommunikation und
 SpreadCycle-Konfiguration; reale STEP-Signale, Motorstrom und Bewegung dieser
 Version sind noch nicht verifiziert.
+
+**Korrektur vom 26.12.:** `StepperMove` und `Position` verwenden jetzt
+Mikroschritte (= STEP-Pulse), keine Vollschritte. Bei 1/16 bewirkt `StepperMove 16`
+einen Vollschritt. Geschwindigkeit und Beschleunigung bleiben in Vollschritten/s
+bzw. Vollschritten/s². Die ältere Firmware vom 25.12. verwendet andere Move-Einheiten.
 
 ## Bedienmodell
 
@@ -39,7 +44,7 @@ unabhängig von Groß-/Kleinschreibung. `Move 0` ist kein Stop-Befehl.
 
 | Befehl / Beispiel | Bereich / Wirkung | Default |
 | --- | --- | --- |
-| `StepperMove 10` / `StepperMove -10` | Relative ganze Vollschritte; Betrag 1…`floor(4096/Microsteps)`; berechnete Laufzeit einschließlich Rampe höchstens 120 s | Kein Auftrag |
+| `StepperMove 10` / `StepperMove -10` | Relative ganze Mikroschritte/STEP-Pulse; Betrag 1…4096; berechnete Laufzeit einschließlich Rampe höchstens 120 s | Kein Auftrag |
 | `StepperStop` | Sofortiges Abschalten von EN, Abbruch der Pulsausgabe; keine Bremsrampe | – |
 | `StepperSpeed 100` | 1…1000 Vollschritte/s; zusätzlich `Speed × Microsteps ≤ 10000` STEP-Pulse/s | 100 |
 | `StepperAccel 200` | 1…10000 Vollschritte/s²; zusätzlich `Accel × Microsteps ≤ 1000000` Pulse/s² | 200 |
@@ -50,7 +55,7 @@ unabhängig von Groß-/Kleinschreibung. `Move 0` ist kein Stop-Befehl.
 | `StepperMode StealthChop` | Nur bei darstellbarer Stromkonfiguration und IRUN 8…31; keine automatische Stromerhöhung | – |
 | `StepperEnable 1` / `StepperEnable 0` | Explizit initialisieren/bestromen bzw. abschalten/abbrechen | 0 |
 | `StepperStatus` | Einstellungen, angeforderte Bewegung, letzter abgeschlossener Positionsstand, Gültigkeit und Fehler | – |
-| `StepperReset` | Deaktiviert und nicht beschäftigt: relativen Positionszähler auf 0 setzen; keine Referenzfahrt | – |
+| `StepperReset` | Deaktiviert und nicht beschäftigt: relativen Mikroschrittzähler auf 0 setzen; keine Referenzfahrt | – |
 | `StepperAddress 3` | UART-Adresse 0…3; ändert keine DIP-Schalter | 3 |
 | `StepperHardwareTest 3 CONFIRM_POWER_WIRING_EN` | Bestehende Diagnose mit Motor deaktiviert; nur bei deaktiviertem Betriebszustand | Explizite Adresse erforderlich |
 
@@ -61,8 +66,10 @@ Die Stromkonfiguration wird insgesamt geprüft: bei niedrigem Fahrstrom zunächs
 Haltestrom reduzieren; bei Wechsel in einen höheren VSENSE-Bereich kann ein sehr
 kleiner Haltestrom nicht mehr darstellbar sein (`CurrentNotRepresentable`).
 
-Beispiele für Grenzwerte: bei 1/16 maximal 256 Vollschritte und 625 Vollschritte/s;
-bei 1/256 maximal 16 Vollschritte, 39 Vollschritte/s und 3906 Vollschritte/s².
+Der Move-Bereich ist bei jeder Auflösung −4096…−1 bzw. 1…4096 Mikroschritte.
+4096 Mikroschritte entsprechen bei 1/16 einem Weg von 256 Vollschritten, bei
+1/256 einem Weg von 16 Vollschritten. Die Geschwindigkeitsgrenze beträgt bei 1/16
+625 Vollschritte/s, bei 1/256 39 Vollschritte/s und 3906 Vollschritte/s².
 Vor `StepperMicrosteps 256` deshalb z. B. `StepperSpeed 30` einstellen.
 Ein ungültiger Befehl ändert die Einstellungen nicht. `Busy`,
 `DisableBeforeConfig`, `EnableRequired`, `MovePulseLimit_4096`,
@@ -120,8 +127,8 @@ Grundlage: [TMC2209-Datenblatt, Kap. 5–9 und Registerbeschreibung](https://www
 
 ## Asynchronität, Position und Fehler
 
-Der generische Controller bleibt Backend-unabhängig. `tmotor_runtime.h` übersetzt
-Vollschritt-Einheiten, verwaltet Freigabe und relativen Zähler; `tmotor_backend.cpp`
+Der generische Controller bleibt Backend-unabhängig. `tmotor_runtime.h` übergibt die angeforderten STEP-Pulse unverändert,
+rechnet Geschwindigkeit/Beschleunigung von Vollschritt-Einheiten um, verwaltet Freigabe und relativen Zähler; `tmotor_backend.cpp`
 übernimmt UART/GPIO/RMT. Keine Änderungen am Tasmota-Kern erforderlich.
 
 RMT verwendet 1 MHz, 4 µs STEP-HIGH, mindestens 1 ms DIR-Setup und eine endliche,
@@ -142,13 +149,15 @@ Notabschaltung; bei blockierter Firmware ist die Loop-Überwachung verzögert.
 Vor Settings-Speicherung, OTA-Unterbrechungsstopp und Neustart stoppt der Treiber
 über vorhandene Hooks. Keine Flash-/Dateioperationen parallel zum Ersttest starten.
 
-`Position` zählt **erfolgreich ausgegebene Sollschritte**, nicht gemessene
+`Position` zählt **erfolgreich ausgegebene Mikroschritte/STEP-Pulse**, nicht gemessene
 Rotorbewegung. Anfangswert 0 bedeutet relative Software-Referenz seit Neustart,
 niemals absolute Position (`AbsolutePosition:false`). Während Bewegung wird nur
 der letzte abgeschlossene Stand angezeigt, `PositionValid:false`. Bei Stop oder
 Fehler ist die tatsächlich ausgeführte Teilstrecke unbekannt: `StepperReset` ist
 vor erneuter Freigabe erforderlich. Reset ist eine bewusste neue relative Null,
-kein Ausgleich möglicher Schrittverluste. Nach vollständigem Auftrag lässt sich
+kein Ausgleich möglicher Schrittverluste. Bei Änderung der Mikroschrittauflösung
+bleibt der kumulierte Pulszähler erhalten; er bezeichnet dann keine einheitlich
+skalierte Drehstrecke. Für eine neue Messreihe gegebenenfalls `StepperReset` nutzen. Nach vollständigem Auftrag lässt sich
 die Richtung mit erneutem Enable und negativem Move wechseln. Während Bewegung
 wird ein weiterer Move als `Busy` abgelehnt; für sofortigen Wechsel erst Stop,
 Reset, Enable, Move. Stop ist hart; mechanisches Nachlaufen bleibt möglich.
@@ -187,47 +196,33 @@ Reset, Enable, Move. Stop ist hart; mechanisches Nachlaufen bleibt möglich.
    Enable muss `Error:None` liefern. Ab hier kann Strom fließen/der Rotor einrasten.
    Bei Geräusch, unerwartetem Strom oder Erwärmung sofort `StepperEnable 0` bzw.
    Versorgung abschalten. Keine Stromerhöhung zur Fehlerbehebung.
-5. Dann `StepperMove 1`. Erwartung: `Accepted:true`, 16 STEP-Pulse, anschließend
+5. Dann `StepperMove 1`. Erwartung: `Accepted:true`, genau ein STEP-Puls (1/16 Vollschritt), anschließend
    Status `Disabled`, `Position:1`, `PositionValid:true`, EN HIGH. Reale Stromform,
    Pulszahl, Polarität und Drehbewegung mit geeignetem Messmittel kontrollieren.
 6. Nach erfolgreicher Prüfung einzeln `StepperEnable 1`, `StepperMove -1`;
-   Abschlussposition 0. Anschließend erst ±10 Vollschritte testen. Während einer
+   Abschlussposition 0. Anschließend ±10 Mikroschritte testen; für einen ganzen Vollschritt bei 1/16
+`StepperMove 16` bzw. `StepperMove -16` verwenden. Während einer
    längeren langsamen Bewegung `StepperStop` und die Reaktion der Weboberfläche
    prüfen; danach `StepperReset`. Status-/Registerfehler vor erneutem Versuch klären.
 
-Testergebnisse, Firmwaregröße und Prüfsummen: `tmotor-motion-results.json`.
+Aktuelle Testergebnisse, Firmwaregröße und Prüfsummen: `tmotor-microsteps-results.json`.
+`tmotor-motion-results.json` dokumentiert historisch den Vollschritt-Build vom 25.12.
 
-## Lokaler Validierungsnachweis
+## Lokaler Validierungsnachweis vom 26.12.2026
 
-Code-/Testcommit: `62741a8`. Sieben Host-Testläufe mit UBSan erfolgreich, darunter
-die vorhandene Diagnose in beiden Choppermodi und die vollständige neue
-Befehls-/Bewegungssuite. Letztere zusätzlich mit AddressSanitizer und UBSan
-bestanden. IO ist simuliert; Tasmotas vollständiger MQTT/Web-Dispatcher und reale
-Interruptlatenzen wurden nicht auf Hardware getestet.
+Sieben Host-Testläufe mit UBSan bestanden. Die Regression prüft jeweils exakt
+zehn vorwärts/rückwärts bzw. einen STEP-Puls bei den Auflösungen 1, 16 und 256,
+den Positionszähler, Status-Einheiten und die Auftragsgrenzen ±4096. Reale
+Motorbewegungen und Pulsformen wurden nicht auf Hardware geprüft.
 
-Vollständiger Release-Build `tasmota32-tmotor-hwtest` nach Clean mit leerem
-Objektcache erfolgreich, 1664 Objekte, 188,63 s. Sechs bekannte Warnungen zur
-Neudefinition von `__STDC_WANT_LIB_EXT1__`, keine neuen Compilerwarnungen.
+Vollständiger Release-Build nach Clean mit leerem Objektcache erfolgreich:
+1664 Objekte, 187,34 s, sechs bekannte `__STDC_WANT_LIB_EXT1__`-Warnungen.
+OTA-App: **1.419.008 Byte**, statischer RAM: **60.644 Byte**; in der unveränderten
+App-Partition bleiben **1.530.112 Byte** frei. Dynamische RMT-Puffer kommen zum
+statischen RAM hinzu. ESP32-/4-MB-Imageheader, Imageprüfsummen, Factory-Einbettung,
+Partitionstabelle und unveränderter Safeboot wurden offline geprüft.
 
-| Messwert | Ergebnis |
-| --- | --- |
-| OTA-App-Datei | 1.418.992 Byte |
-| Linker-Flashverbrauch | 1.418.426 Byte |
-| Statischer RAM | 60.644 Byte |
-| App-Partition | 2.949.120 Byte |
-| Freier Platz gegenüber App-Datei | 1.530.128 Byte |
-
-Der RMT-Puffer wird zusätzlich dynamisch während eines Auftrags angelegt und
-anschließend freigegeben. Der Tabellenwert ist **kein gemessener Laufzeit-Heap**.
-Speichermangel wird als Startfehler behandelt. Der Fertig-Callback liegt laut
-ELF-Symboltabelle in `.iram0.text`.
-
-OTA-Datei: `build_output/firmware/tasmota32-tmotor-hwtest.bin`.
-SHA-256: `2384d6502c2d6000f38c854a193805c2ecdfc4d9d90d363eac836e41467c1557`.
-Versionskennung und Dateiname sind keine eindeutige Unterscheidung zum früheren
-Diagnose-Build; zum Zuordnen diese Prüfsumme verwenden.
-
-Offline bestätigt: ESP32/DIO/4-MB-Imageheader, Segmentprüfsummen, angehängte
-SHA-256, Partitionsprüfsumme, identischer Safeboot und exakte App-Einbettung im
-Factory-Image bei 0xE0000. Partitionierung unverändert. Kein reales OTA getestet.
-Die `.factory.bin` dient nicht dem normalen App-OTA-Upload.
+OTA-Datei: `build_output/firmware/tasmota32-tmotor-hwtest.bin` (nicht `.factory.bin`).
+SHA-256: `7b568f76d1b1c2f94056d5f0287448500d98149492e519db3c49fa9431dfa328`.
+Dateiname und Versionskennung allein unterscheiden diesen korrigierten Build
+nicht vom älteren Vollschritt-Build. Kein Flashen, Hardwarezugriff oder Push.

@@ -49,16 +49,16 @@ void CmndStepperStatus(void) {
   char position[24]; snprintf(position,sizeof(position),"%lld",(long long)TmotorRuntime.position());
   Response_P(PSTR("{\"Stepper\":{\"State\":\"%s\",\"Error\":\"%s\",\"HardwareBackend\":true,"
       "\"HardwareLocked\":false,\"Enabled\":%s,\"Busy\":%s,\"Position\":%s,\"PositionValid\":%s,"
-      "\"AbsolutePosition\":false,\"Unit\":\"FullSteps\",\"RequestedMove\":%d,"
+      "\"AbsolutePosition\":false,\"Unit\":\"Microsteps\",\"RequestedMove\":%d,"
       "\"Address\":%u,\"Mode\":\"%s\",\"Microsteps\":%u,\"Speed\":%u,\"Accel\":%u,"
       "\"Current\":%u,\"HoldCurrent\":%u,\"NominalRun_uA\":%u,\"NominalHold_uA\":%u,"
       "\"Sense_uOhm\":%u,\"CurrentProvisional\":true,\"IRUN\":%u,\"IHOLD\":%u,"
-      "\"MaxMoveFullSteps\":%u,\"MaxDuration_s\":120,\"HoldAfterMove\":false}}"),
+      "\"SpeedUnit\":\"FullSteps/s\",\"AccelUnit\":\"FullSteps/s^2\",\"MaxMoveMicrosteps\":%u,\"MaxDuration_s\":120,\"HoldAfterMove\":false}}"),
       TmotorRuntime.state(),TmotorRuntime.error(),TmotorRuntime.enabled()?"true":"false",
       TmotorRuntime.busy()?"true":"false",position,TmotorRuntime.positionValid()?"true":"false",
       TmotorRuntime.requested(),s.address,s.spread?"SpreadCycle":"StealthChop",s.microsteps,
       s.speed,s.accel,s.run,s.hold,unsigned(p.run_ma*1000),unsigned(p.hold_ma*1000),
-      unsigned(TMOTOR_R_SENSE_OHM*1000000+0.5),p.irun,p.ihold,tmotor::MaxJobPulses/s.microsteps);
+      unsigned(TMOTOR_R_SENSE_OHM*1000000+0.5),p.irun,p.ihold,tmotor::MaxJobPulses);
 #else
   Response_P(PSTR("{\"Stepper\":{\"State\":\"%s\",\"Error\":\"%s\","
       "\"Busy\":%s,\"PositionReferenced\":%s,\"Unit\":\"STEP_pulses\","
@@ -78,9 +78,9 @@ void CmndStepperStatus(void) {
 
 void CmndStepperMove(void) {
 #ifdef USE_TMOTOR_BACKEND
-  int32_t steps;
-  const char* error=generic_stepper::parsePulses(XdrvMailbox.data,XdrvMailbox.data_len,steps)
-      ? TmotorRuntime.move(steps) : "InvalidMoveInteger";
+  int32_t pulses;
+  const char* error=generic_stepper::parsePulses(XdrvMailbox.data,XdrvMailbox.data_len,pulses)
+      ? TmotorRuntime.move(pulses) : "InvalidMoveInteger";
   Response_P(PSTR("{\"StepperMove\":{\"Accepted\":%s,\"Error\":\"%s\"}}"),
       !strcmp(error,"None")?"true":"false",error);
 #else

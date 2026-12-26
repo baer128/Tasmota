@@ -99,3 +99,9 @@ statements above describe historical builds. New motion is only host-simulated
 and compiled; the agent has not accessed/flashed hardware or pushed changes.
 See `docs/tmotor-motion.md` and `docs/tmotor-motion-results.json` for limits and
 the distinction from the maintainer's earlier UART/SpreadCycle hardware tests.
+
+On 2026-12-26, the maintainer corrected the command units: StepperMove now sends
+microsteps (STEP pulses) directly, and Position counts those pulses. Speed and
+acceleration retain their existing full-step units. AI assistance updated the
+implementation, regression tests, instructions and OTA build; no hardware access,
+flashing or push was performed. See `docs/tmotor-microsteps-results.json`.
