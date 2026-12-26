@@ -144,3 +144,11 @@ faults, million-pulse host cases, resource cleanup and ELF IRAM inspection.
 100/200 kHz are development targets, not measured hardware performance. No
 agent hardware tests, flashing, remote writes or publication were performed.
 See `docs/tmc2209-streaming.md` for limits and the separate hardware test plan.
+
+The maintainer subsequently reported a real StreamUnderrun at 1600 pulses,
+10000 pulses/s and 50000 pulses/s^2. AI-assisted follow-up removes redundant
+planner searches/calculations, prioritizes bounded producer batches and adds
+latched stream diagnostics plus targeted regressions. The old coarse error
+cannot establish the exact hardware failure path; CPU starvation remains a
+plausible explanation pending the instrumented board retest. No autonomous
+hardware tests, flashing or push were performed.

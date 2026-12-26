@@ -56,7 +56,7 @@ Quellen: ESP-IDF 5.5.5 [RMT](https://docs.espressif.com/projects/esp-idf/en/v5.5
   4.096 Byte Planungstask-Stack, RTOS- und IDF-Ressourcen. Keine bewegungslängen-
   abhängige Allokation. Vor dem Start werden höchstens 512 Läufe berechnet;
   das ist begrenzte Vorbereitungsarbeit, kein Warten auf die Bewegung.
-- Der Planungstask läuft auf dem Kern des Besitzertasks, Priorität 1, und gibt
+- Der Planungstask läuft auf dem Kern des Besitzertasks, Priorität 2 (seit Unterlauf-Fix), und gibt
   nach höchstens 64 erzeugten Läufen einen Tick frei. Nach RMT-Deaktivierung kann
   der Besitzer ihn auf demselben Kern sicher löschen; keine fremden Locks oder
   Ressourcen werden innerhalb des Planungstasks gehalten.
@@ -235,3 +235,6 @@ offline geprüft. 4-MB-Partitionierung, Safeboot und OLED-Konfiguration sind
 unverändert. Kein Hardwaretest, Flashvorgang oder Push durch den Agenten.
 Details, Quell- und Artefaktprüfsummen:
 [maschinenlesbare Ergebnisse](tmc2209-streaming-results.json).
+
+Aktuelle Planeroptimierung und gelatchte Fehlerdiagnose:
+[StreamUnderrun-Nachbesserung](tmc2209-underrun-fix.md).
