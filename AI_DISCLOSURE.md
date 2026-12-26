@@ -152,3 +152,13 @@ latched stream diagnostics plus targeted regressions. The old coarse error
 cannot establish the exact hardware failure path; CPU starvation remains a
 plausible explanation pending the instrumented board retest. No autonomous
 hardware tests, flashing or push were performed.
+
+## StepperSpeed-DoubleException (2026-12-26)
+
+KI-gestützte Analyse zuerst anhand der zum gemeldeten Build passenden, archivierten
+ELF und addr2line/Disassembly. Belegte Stackregression: Xdrv125 reserviert den
+Telemetriepuffer auch für Konsolenbefehle. Minimaler Fix durch separaten noinline-
+Telemetriehelfer; keine Änderung am Streaming. Regressionen für 4000 Setteraufrufe
+im deaktivierten Zustand und gelinktes Xtensa-Stackbudget. Ein kausaler Nachweis
+für die konkrete Hardware-DoubleException bleibt mangels vollständigem Panicdump
+und manuellem Retest offen. Keine Hardwarezugriffe, kein Flashen, kein Push.

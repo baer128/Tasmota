@@ -1,0 +1,117 @@
+{
+  "date": "2026-12-26",
+  "source_commit": "dcdca4d9000269107b338f01fb5a71c1bfa345c3",
+  "baseline_commit": "e817b83",
+  "crash_evidence": {
+    "reported_build": "2026-12-26T21:20:09",
+    "original_elf": {
+      "path": "build_output/diagnostics/stepper-speed-20261226-212009/firmware.elf",
+      "bytes": 10993352,
+      "sha256": "ec6b9defd86dc5bc242e329b20bd508439f1743597f261e3a224c0b0c51a96fb"
+    },
+    "original_firmware": {
+      "path": "build_output/diagnostics/stepper-speed-20261226-212009/firmware.bin",
+      "bytes": 1436528,
+      "sha256": "97f6c72131945f60e91bb04bdc7be92a6bf1457c9cf6c44e4510f7372e0514e9"
+    },
+    "addr2line": "0x400942c8\n_xt_context_save\n??:?\n0x400942c5\n_xt_context_save\n??:?\n0x40081f4a\nspi1_start\n/COMPONENT_SPI_FLASH_DIR/spi_flash_os_func_app.c:133\n0x4008007d\n_xt_alloca_exc\n??:?\n0x4008df03\nxPortEnterCriticalTimeout\n??:?\n",
+    "complete_panic_available": false,
+    "exact_speed_unknown": true
+  },
+  "finding": "Unconditional dispatcher stack frame includes telemetry buffer; isolated by noinline helper. Causal link to this DoubleException is not conclusively proven without panic registers or retest.",
+  "stack": {
+    "old": {
+      "result": "FAIL",
+      "frames_bytes": {
+        "Xdrv125(unsigned long)": 2448
+      },
+      "dispatcher_budget_bytes": 256,
+      "scope": "static Xtensa entry frames, not measured task peak"
+    },
+    "new": {
+      "result": "PASS",
+      "frames_bytes": {
+        "Xdrv125(unsigned long)": 192,
+        "TmotorAppendStatus()": 2336
+      },
+      "dispatcher_budget_bytes": 256,
+      "scope": "static Xtensa entry frames, not measured task peak"
+    },
+    "saved_dispatch_bytes": 2256,
+    "loop_task_bytes": 8192,
+    "measured_peak_bytes": null
+  },
+  "host_tests": {
+    "result": "PASS",
+    "runs": 9,
+    "ubsan": true,
+    "new_setter_calls": 4000,
+    "real_dispatcher": true,
+    "decode_command_and_sdk_simulated": true,
+    "no_hardware_calls_while_disabled": true,
+    "log": {
+      "path": "build_output/logs/tmc2209-speed-crash-host.log",
+      "bytes": 1316,
+      "sha256": "c182710eb113f9ae748c168df1ff8592f50d0f893dafd3dd09f6c95fb839a504"
+    }
+  },
+  "build": {
+    "environment": "tasmota32-tmotor-hwtest",
+    "result": "SUCCESS",
+    "flash_bytes": 1435934,
+    "static_ram_bytes": 60852,
+    "log": {
+      "path": "build_output/logs/tmc2209-speed-crash-build.log",
+      "bytes": 10561,
+      "sha256": "1e363b52e5e39bcf17d6f7eb7e6b5289e698081c15518aa99042829c729e4c15"
+    },
+    "artifacts": [
+      {
+        "path": "build_output/firmware/tasmota32-tmotor-hwtest.bin",
+        "bytes": 1436512,
+        "sha256": "cccbd24e78e35bb2c7511e74326d6d35cdf17a3227f233bf0c85075886acca9a"
+      },
+      {
+        "path": "build_output/firmware/tasmota32-tmotor-hwtest.factory.bin",
+        "bytes": 2354016,
+        "sha256": "02c9a444f94efd3a775e7b6ee3741d126efc3f621245e78f24f2be45458c5583"
+      },
+      {
+        "path": ".pio/build/tasmota32-tmotor-hwtest/firmware.elf",
+        "bytes": 10993788,
+        "sha256": "0156c575c9e71f0cb87129b6f1a7a5c678b125a0c7d14ea46577010bc330ea8a"
+      }
+    ],
+    "app_partition_free_bytes": 1512608,
+    "image_checks": "PASS: ESP32/DIO/4MB, image checksum, appended SHA256, factory payloads, unchanged partition table",
+    "warnings": []
+  },
+  "protected_files_unchanged_sha256": {
+    "partitions/esp32_partition_app2880k_fs320k.csv": "87247d833603f6670e4c42e833e23ff89b5d2f8c3d3c04ea0ad41f398e0f970c",
+    "boards/esp32.json": "877ae21b40507c6704266f0389aa0624beeb11c4bae6215c9169af6fa8d6839d",
+    "variants/tasmota/tasmota32-safeboot.bin": "22c7984df5a56ce961ecab3050165994bfe2e21122967b28f0a2b7c8a48b4e66",
+    "include/tmotor_display.h": "edc42026cace43f94eee583b6b4e1a65b6a680cd2a39483bbdf090adb97e4755",
+    "include/tmotor_hardware.h": "7a319f91d3ea3f8deb7ea440f1f263f9a82cc4b6ffc54c37311736c9d4563603",
+    "tasmota/user_config_override.h": "0760c2568384e3db8196afa2b1ad8ed4bfe7d9fe71470c3e0aad618320b8d159",
+    "tasmota/include/tasmota_version.h": "c1c38c1382e3fa7df8f79f48b263c32f42d5101c6e56ef371be602573e609bef",
+    "include/tmotor_stream.h": "67271202467bef49ead9b7e3c25ec4ca623c9c37d88bd8e850a0553ab1d91902",
+    "include/tmotor_motion.h": "f29da4017fe9992e8535dacf932e8ca8e6af136558a86d1ee9664efc9cc8af9f",
+    "include/tmotor_backend.h": "fe71d0278129f6bd75384e685ae45df1d894a89251e71ea598d8b77391081a83",
+    "include/tmotor_runtime.h": "c0eee7e73069fc998c2993266a0b5454325b99c8c0faf5990c37ed9cb7223b5f",
+    "tasmota/tmotor_backend.cpp": "441d247d5db75784c88367f223ddaf10f6f9cb12e2f6708d8720e08b02514852",
+    "include/tmc2209_settings.h": "514705e407140b7e803a044309dd59ed39157e0aa9b803ff532d48e2ba5930f1",
+    "include/tmc2209_tasmota.h": "5163966fa4be86d8ea4c2da1dc7436029a7e279627ec9492ecf0d743c758f983"
+  },
+  "tested_sources_sha256": {
+    "tasmota/tasmota_xdrv_driver/xdrv_125_generic_stepper.ino": "9d75484fd965350302c870f1b954dbb687df1882c50252d96877ed304beb3830",
+    "tests/stepper/test_backend.cpp": "397cd6ffdf35e7d22d96d07b032df15f142352a82c2e71b60d77d122f69ce451",
+    "tests/stepper/test_universal.cpp": "bb4a9fab91d1020e9160dfcc9c6100528b0ec7d0cb78b413ab0d5b0c12012fc3",
+    "tools/check-tmotor-dispatch-stack.py": "37ab9f0412d84b1a5d58eba04a2ee79a611fca8f81a16343e33a630b240f3824"
+  },
+  "hardware": {
+    "accessed": false,
+    "flashed": false,
+    "pushed": false,
+    "crash_fix_verified_on_device": false
+  }
+}
