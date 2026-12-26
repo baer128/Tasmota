@@ -191,6 +191,7 @@ bool Xdrv125(uint32_t function) {
     case FUNC_SLEEP_LOOP:
       if(TmotorRuntime.enabled() && !TmotorPinsFree()) TmotorRuntime.externalFault("PinConflict");
       TmotorRuntime.poll();
+      TmotorFlushSettings();
       TmotorPublishEvent();
       break;
     case FUNC_JSON_APPEND: {
@@ -212,14 +213,8 @@ bool Xdrv125(uint32_t function) {
 #endif
     case FUNC_SAVE_SETTINGS:
     case FUNC_SAVE_BEFORE_RESTART:
-      // SettingsSave calls this even without a flash write; SaveData also uses
-      // SAVE_BEFORE_RESTART. Preserve energized idle (no active RMT payload).
-      // Keep the existing flash-safety stop for an actual motion job.
-      if(!TmotorRuntime.busy()) break;
-      TmotorInShutdownHook=true;
-      TmotorRuntime.stop("SettingsSave");
-      TmotorPublishEvent();
-      TmotorInShutdownHook=false;
+      // These hooks also run on ordinary saves; only real shutdown hooks stop.
+      // SettingsSave itself defers normal flash writes until the job finishes.
       break;
     case FUNC_INTERRUPT_STOP:
     case FUNC_ABOUT_TO_RESTART:

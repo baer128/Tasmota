@@ -724,6 +724,12 @@ uint32_t GetSettingsAddress(void) {
 }
 
 void SettingsSave(uint8_t rotate) {
+#if defined(ESP32) && defined(USE_TMC2209)
+  // Avoid flash/cache stalls while RMT feeds an active motion job. The driver
+  // retries a deferred normal save on its owner loop after motion completes.
+  extern bool TmotorDeferSettingsSave(uint8_t rotate);
+  if (TmotorDeferSettingsSave(rotate)) { return; }
+#endif
 /* Save configuration in eeprom or one of 7 slots below
  *
  * rotate 0 = Save in next flash slot

@@ -107,7 +107,7 @@ int main() {
     fake::state.fail=failure; if(!strcmp(failure,"rmt_tx_wait_all_done")) fakeComplete(); fake::state.now+=101; Xdrv125(FUNC_LOOP);
     assert(!TmotorRuntime.enabled() && !TmotorRuntime.positionValid() && fake::state.gpio[2]==1);
   }
-  for(uint32_t hook:{FUNC_ABOUT_TO_RESTART,FUNC_INTERRUPT_STOP,FUNC_SAVE_SETTINGS,FUNC_SAVE_BEFORE_RESTART}) {
+  for(uint32_t hook:{FUNC_ABOUT_TO_RESTART,FUNC_INTERRUPT_STOP}) {
     fresh(); expect("Enable","1","None"); fake::state.running=true; expect("Move","10","true");
     Xdrv125(hook); assert(!TmotorRuntime.enabled() && fake::state.gpio[2]==1);
   }

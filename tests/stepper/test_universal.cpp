@@ -143,7 +143,7 @@ int main() {
   event_callback=[](){event_callback=nullptr;expect("Enable","1","None");expect("Move","2","true");};
   drain();assert(TmotorRuntime.busy() && events.size()==1);drain();assert(events.size()==2);
   assert(events[0]!=events[1] && TmotorRuntime.position()==3);
-  for(uint32_t hook:{FUNC_SAVE_SETTINGS,FUNC_SAVE_BEFORE_RESTART,FUNC_INTERRUPT_STOP,FUNC_ABOUT_TO_RESTART}) {
+  for(uint32_t hook:{FUNC_INTERRUPT_STOP,FUNC_ABOUT_TO_RESTART}) {
     fresh();events.clear();expect("Enable","1","None");fake::state.running=true;expect("Move","10","true");
     event_callback=[](){expect("Enable","1","SystemStopping");};
     Xdrv125(hook);event_callback=nullptr;
@@ -178,10 +178,21 @@ int main() {
   assert(!strstr(response,"\"Error\":\"None\"") && strstr(response,"\"Enabled\":false"));
   fresh();expect("Enable","1","None");fake::state.no_reply=true;fake::state.now+=101;drain();
   command("Status");assert(strstr(response,"CommunicationLost") && strstr(response,"\"Enabled\":false"));
-  // Save still aborts an active job and publishes exactly one Aborted result.
-  fresh();events.clear();expect("Enable","1","None");fake::state.running=true;expect("Move","10","true");
-  Xdrv125(FUNC_SAVE_SETTINGS);drain();assert(events.size()==1 && events[0].find("Aborted")!=std::string::npos);
-  assert(!strcmp(TmotorRuntime.disableReason(),"SettingsSave") && fake::state.gpio[2]==1);
+  // SaveData 1: repeated one-second save attempts defer without stopping RMT.
+  fresh();events.clear();expect("Enable","1","None");fake::state.running=true;expect("Move","160","true");
+  const unsigned writes=settings_writes;
+  for(unsigned second=0;second<5;++second) {
+    fake::state.now+=1000;SettingsSave(0);Xdrv125(FUNC_SAVE_BEFORE_RESTART);drain();
+    assert(TmotorRuntime.busy() && TmotorRuntime.enabled() && fake::state.gpio[2]==0);
+    assert(settings_writes==writes && events.empty() && TmotorSavePending);
+  }
+  fakeComplete();drain();
+  assert(settings_writes==writes+1 && !TmotorSavePending && TmotorRuntime.positionValid());
+  assert(events.size()==1 && events[0].find("Completed")!=std::string::npos);
+  // Forced saves and real shutdowns still abort, never silently keep position.
+  fresh();expect("Enable","1","None");fake::state.running=true;expect("Move","10","true");
+  SettingsSave(1);drain();assert(!TmotorRuntime.enabled() && !TmotorRuntime.positionValid());
+  assert(!strcmp(TmotorRuntime.disableReason(),"ForcedSettingsSave"));
   fresh(); test_web.verb=HTTP_GET;test_web.args.clear();HandleTmc2209();
   assert(web_html.find("R_SENSE (ohm)")!=std::string::npos && web_html.find("method='post'")!=std::string::npos);
   assert(web_html.find("tcvalidate()")!=std::string::npos && web_html.find("min='0.01'")!=std::string::npos);

@@ -15,6 +15,21 @@ static char TmotorBootId[17]="0000000000000000";
 static bool TmotorInShutdownHook=false, TmotorInterruptsPaused=false, TmotorRestarting=false;
 bool TmotorInhibited() { return TmotorInShutdownHook || TmotorInterruptsPaused || TmotorRestarting; }
 
+// Only normal SettingsSave(0) is deferred. Forced saves (OTA/reset) stop first.
+static bool TmotorSavePending=false;
+void SettingsSave(uint8_t rotate);
+bool TmotorDeferSettingsSave(uint8_t rotate) {
+  if(TmotorRuntime.busy()) {
+    if(!rotate) { TmotorSavePending=true; return true; }
+    TmotorRuntime.stop("ForcedSettingsSave");
+  }
+  TmotorSavePending=false;
+  return false;
+}
+void TmotorFlushSettings() {
+  if(TmotorSavePending && !TmotorRuntime.busy()) SettingsSave(0);
+}
+
 bool TmotorPinsFree() {
   const uint16_t roles[]={GPIO_TMC2209_STEP,GPIO_TMC2209_DIR,GPIO_TMC2209_EN,GPIO_TMC2209_RX,GPIO_TMC2209_TX};
   for(uint16_t role:roles) {

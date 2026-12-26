@@ -45,6 +45,12 @@ bool DecodeCommand(const char*,void (* const*)(void)) {return false;}
 #include "fakes/tasmota_web.h"
 #endif
 #include "../../tasmota/tasmota_xdrv_driver/xdrv_125_generic_stepper.ino"
+unsigned settings_writes=0;
+void SettingsSave(uint8_t rotate) {
+  if(TmotorDeferSettingsSave(rotate)) return;
+  Xdrv125(FUNC_SAVE_SETTINGS);
+  ++settings_writes;
+}
 using generic_stepper::Error;
 tmotor::Pins testPins() { tmotor::Pins p; p.step=23;p.dir=18;p.enable=2;p.rx=26;p.tx=27;return p; }
 tmotor::MotionSettings diagnosticSettings() { tmotor::MotionSettings s;s.spread=TMOTOR_TEST_SPREADCYCLE;return s; }
