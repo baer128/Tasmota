@@ -1,0 +1,46 @@
+{
+  "source_parent_commit": "8d86febdda76df8641ba86e040998bf4792e13c2",
+  "scope": "Preserve idle enable across settings saves; expose state and disable cause; retain motion/restart/interrupt safety stops",
+  "baseline_reproduction": "PASS: old source reproduces None then Disabled after FUNC_SAVE_SETTINGS (simulated IO)",
+  "host_tests": {
+    "runs": 8,
+    "status": "PASS",
+    "ubsan": true,
+    "hardware": "simulated"
+  },
+  "build": {
+    "environment": "tasmota32-tmotor-hwtest",
+    "status": "SUCCESS",
+    "flash_bytes": 1426642,
+    "static_ram_bytes": 60724,
+    "free_app_partition_bytes": 1521904,
+    "artifacts": [
+      {
+        "path": "build_output/firmware/tasmota32-tmotor-hwtest.bin",
+        "bytes": 1427216,
+        "sha256": "a195f6a502233892e85af66ba8116158c4e6dbf1835dbe77b791c59a3593d879"
+      },
+      {
+        "path": "build_output/firmware/tasmota32-tmotor-hwtest.factory.bin",
+        "bytes": 2344720,
+        "sha256": "94aa19b3f0dd6717cbdc874184efd1ddfddecaec6608bf69988db50b463a4fe6"
+      }
+    ],
+    "warnings": []
+  },
+  "offline_image_verification": "PASS: ESP32/DIO/4MB, checksum/SHA, factory embedding and unchanged partitions/safeboot/board/OLED",
+  "tested_sources_sha256": {
+    "include/tmc2209_tasmota.h": "c1b72ce7e4dc11c37e0a135090f67f85a69a670ab1f0c618ff5352efb84f54db",
+    "include/tmotor_runtime.h": "d2acc789e44389f85a5364a406e862fb7fc11926cdaa20fd10b59983c88973da",
+    "tasmota/tasmota_xdrv_driver/xdrv_125_generic_stepper.ino": "f9303309191eb26816f8f346371088be09a03e20058902765aadbb35a8d1a62d",
+    "tests/stepper/test_universal.cpp": "85b234b094a1b63aed9f588bc5f323dab9c44f67859f538e38b4d377a90dc6f6"
+  },
+  "logs_sha256": {
+    "build_output/logs/tmc2209-enable-baseline.log": "1e4cdaff120cde993ee7104486d1a5aa34edf67ab0fb0b57b931ef3ef273efe5",
+    "build_output/logs/tmc2209-enable-host.log": "2380ca09a1760b1ae17938aaf4157ad0afea23e153bd0a2dcd6d2d828c16157b",
+    "build_output/logs/tmc2209-enable-build.log": "1106f53e92cae5dad1b0f95974cc19ce1db5b407525cde991241d9e1cd6798d2"
+  },
+  "hardware_access": false,
+  "flashed": false,
+  "pushed": false
+}

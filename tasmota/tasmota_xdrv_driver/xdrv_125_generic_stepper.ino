@@ -128,10 +128,16 @@ void CmndStepperReverse() { TmotorSetting("Reverse"); }
 void CmndStepperCurrentLimit() { TmotorSetting("CurrentLimit"); }
 void CmndStepperEnable() {
   if(!XdrvMailbox.data_len) { CmndStepperStatus(); return; }
-  int32_t v;
-  if(!TmotorNumber(v) || (v!=0 && v!=1)) { TmotorResult("StepperEnable","Expected_0_1"); return; }
-  if(v && TmotorInhibited()) { TmotorResult("StepperEnable","SystemStopping"); return; }
-  TmotorResult("StepperEnable",v ? (strcmp(TmotorStorageError,"None") ? TmotorStorageError : TmotorPinsFree()?TmotorRuntime.enable():"PinsMissingOrInvalid") : TmotorRuntime.stop());
+  int32_t v=0;
+  const char* error;
+  if(!TmotorNumber(v) || (v!=0 && v!=1)) error="Expected_0_1";
+  else if(v && TmotorInhibited()) error="SystemStopping";
+  else if(!v) error=TmotorRuntime.stop();
+  else if(strcmp(TmotorStorageError,"None")) error=TmotorStorageError;
+  else if(!TmotorPinsFree()) error="PinsMissingOrInvalid";
+  else error=TmotorRuntime.enable(); // Synchronous: UART/register/RMT/EN checks complete before reply.
+  Response_P(PSTR("{\"StepperEnable\":{\"Error\":\"%s\",\"State\":\"%s\",\"Enabled\":%s}}"),
+    error,TmotorRuntime.state(),TmotorRuntime.enabled()?"true":"false");
 }
 void CmndStepperReset() {
   TmotorResult("StepperReset",XdrvMailbox.data_len ? "UnexpectedArgument" : TmotorRuntime.resetPosition());
@@ -206,12 +212,22 @@ bool Xdrv125(uint32_t function) {
 #endif
     case FUNC_SAVE_SETTINGS:
     case FUNC_SAVE_BEFORE_RESTART:
+      // SettingsSave calls this even without a flash write; SaveData also uses
+      // SAVE_BEFORE_RESTART. Preserve energized idle (no active RMT payload).
+      // Keep the existing flash-safety stop for an actual motion job.
+      if(!TmotorRuntime.busy()) break;
+      TmotorInShutdownHook=true;
+      TmotorRuntime.stop("SettingsSave");
+      TmotorPublishEvent();
+      TmotorInShutdownHook=false;
+      break;
     case FUNC_INTERRUPT_STOP:
     case FUNC_ABOUT_TO_RESTART:
       TmotorInShutdownHook=true;
       if(function==FUNC_INTERRUPT_STOP) TmotorInterruptsPaused=true;
       if(function==FUNC_ABOUT_TO_RESTART) TmotorRestarting=true;
-      if(TmotorRuntime.enabled() || TmotorRuntime.busy()) TmotorRuntime.stop();
+      if(TmotorRuntime.enabled() || TmotorRuntime.busy())
+        TmotorRuntime.stop(function==FUNC_INTERRUPT_STOP ? "InterruptStop" : "Restart");
       TmotorPublishEvent();
       TmotorInShutdownHook=false;
       break;

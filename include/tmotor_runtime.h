@@ -29,6 +29,7 @@ class Runtime {
   bool eventPending() const { return pending_; }
   bool takeEvent(MoveResult& result) { if(!pending_) return false; result=last_; pending_=false; return true; }
   const char* error() const { return error_; }
+  const char* disableReason() const { return disable_reason_; }
   const char* state() const {
     if(busy()) return "Moving";
     if(enabled_) return "Enabled";
@@ -52,6 +53,7 @@ class Runtime {
   const char* enable() {
     if(busy()) return "Busy";
     if(enabled_) return "None";
+    disable_reason_="InitializationFailed";
     if(const char* error=validateMotion(settings_)) return error_=error;
     if(!settings_.rsense_set) return error_="RsenseNotConfigured";
     if(!known_) return error_="PositionUnknown_ResetRequired";
@@ -71,10 +73,14 @@ class Runtime {
       if(controller_.shutdown()!=generic_stepper::Error::None) error_="CleanupFailed";
       return error_;
     }
-    enabled_=true; last_monitor_=millis();
+    enabled_=true; last_monitor_=millis(); disable_reason_="None";
     return error_="None";
   }
-  const char* stop() { return finish(busy() ? "Stopped" : "None"); }
+  const char* stop(const char* reason="Command") {
+    const char* result=finish(busy() ? "Stopped" : "None");
+    disable_reason_=reason;
+    return result;
+  }
   const char* resetPosition() {
     if(busy()) return "Busy";
     if(enabled_) return "DisableBeforeReset";
@@ -110,6 +116,7 @@ class Runtime {
   const char* finish(const char* reason) {
     const auto e=controller_.shutdown();
     enabled_=false;
+    disable_reason_=!strcmp(reason,"None") ? (active_ ? "Completed" : "Command") : reason;
     error_=e==generic_stepper::Error::None ? reason : generic_stepper::errorName(e);
     if(active_) {
       const bool success=!strcmp(error_,"None");
@@ -129,6 +136,7 @@ class Runtime {
   uint32_t job_id_=0, last_monitor_=0;
   MoveResult last_;
   const char* error_="None";
+  const char* disable_reason_="Boot";
 };
 }
 #endif

@@ -2,6 +2,9 @@
 
 Stand: 26.12.2026 (Europe/Berlin).
 
+Aktueller Fehlerfix: [StepperEnable bleibt im Stillstand über Speicher-Hooks aktiv](tmc2209-enable-fix.md).
+Enable antwortet mit State/Enabled; Status enthält DisableReason.
+
 ## Aktuell: universeller optionaler TMC2209-Treiber
 
 `USE_TMC2209` nutzt normale Tasmota-GPIO-Rollen, konfigurierbares persistentes

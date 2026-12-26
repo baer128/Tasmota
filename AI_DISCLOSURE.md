@@ -121,3 +121,8 @@ tests, documentation and local builds. Previous electrical and OLED observations
 are user-reported; new features have not been physically tested. See
 `docs/tmc2209.md` and `docs/tmc2209-results.json`. No hardware access, flashing,
 remote repository writes or publication were performed.
+
+AI-assisted follow-up reproduced the silent idle disable after settings-save
+hooks, preserved idle enable across those hooks while retaining motion/interrupt/
+restart stops, and added state/reason reporting and regression tests. No device
+access or flashing; see `docs/tmc2209-enable-fix.md`.

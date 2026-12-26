@@ -151,6 +151,37 @@ int main() {
     if(hook==FUNC_INTERRUPT_STOP){expect("Enable","1","SystemStopping");Xdrv125(FUNC_INTERRUPT_START);}
     if(hook==FUNC_ABOUT_TO_RESTART) expect("Enable","1","SystemStopping");
   }
+  // Successful Enable must survive periodic settings hooks while idle.
+  fresh();expect("Enable","1","None");
+  assert(strstr(response,"\"Enabled\":true") && !TmotorRuntime.busy());
+  for(uint32_t hook:{FUNC_SAVE_SETTINGS,FUNC_SAVE_BEFORE_RESTART}) {
+    for(unsigned n=0;n<3;++n) {Xdrv125(hook);fake::state.now+=101;drain();}
+    assert(TmotorRuntime.enabled() && fake::state.gpio[2]==0 && fake::state.transmissions==0);
+    command("Status");
+    for(const char* field:{"\"State\":\"Enabled\"","\"Initialized\":true","\"Communication\":true","\"RegistersApplied\":true"})
+      assert(strstr(response,field));
+  }
+  expect("Enable","1","None");assert(strstr(response,"\"Enabled\":true"));
+  Xdrv125(FUNC_INTERRUPT_STOP);command("Status");
+  assert(strstr(response,"InterruptStop") && !TmotorRuntime.enabled());
+  Xdrv125(FUNC_INTERRUPT_START);assert(!TmotorRuntime.enabled());
+  expect("Enable","1","None");Xdrv125(FUNC_ABOUT_TO_RESTART);
+  assert(!strcmp(TmotorRuntime.disableReason(),"Restart") && !TmotorRuntime.enabled());
+  // UART and resource initialization failures must never acknowledge Enable success.
+  for(const char* fault:{"uart_driver_install","uart_read_bytes","rmt_new_tx_channel"}) {
+    fresh();fake::state.fail=fault;command("Enable","1");
+    assert(!strstr(response,"\"Error\":\"None\"") && strstr(response,"\"Enabled\":false"));
+    assert(!TmotorRuntime.enabled() && fake::state.transmissions==0);
+    assert(!strcmp(TmotorRuntime.disableReason(),"InitializationFailed"));
+  }
+  fresh();fake::state.no_reply=true;command("Enable","1");
+  assert(!strstr(response,"\"Error\":\"None\"") && strstr(response,"\"Enabled\":false"));
+  fresh();expect("Enable","1","None");fake::state.no_reply=true;fake::state.now+=101;drain();
+  command("Status");assert(strstr(response,"CommunicationLost") && strstr(response,"\"Enabled\":false"));
+  // Save still aborts an active job and publishes exactly one Aborted result.
+  fresh();events.clear();expect("Enable","1","None");fake::state.running=true;expect("Move","10","true");
+  Xdrv125(FUNC_SAVE_SETTINGS);drain();assert(events.size()==1 && events[0].find("Aborted")!=std::string::npos);
+  assert(!strcmp(TmotorRuntime.disableReason(),"SettingsSave") && fake::state.gpio[2]==1);
   fresh(); test_web.verb=HTTP_GET;test_web.args.clear();HandleTmc2209();
   assert(web_html.find("R_SENSE (ohm)")!=std::string::npos && web_html.find("method='post'")!=std::string::npos);
   assert(web_html.find("tcvalidate()")!=std::string::npos && web_html.find("min='0.01'")!=std::string::npos);

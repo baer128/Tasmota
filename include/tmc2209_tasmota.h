@@ -62,7 +62,7 @@ void TmotorStatusJson(char* out,size_t size) {
   const auto& d=TmotorHardware.diagnostic(); const auto& last=TmotorRuntime.lastResult();
   char id[32],last_id[32]; TmotorId(TmotorRuntime.moveId(),id,sizeof(id)); TmotorId(last.id,last_id,sizeof(last_id));
   const bool pins=TmotorPinsFree();
-  snprintf(out,size,"{\"State\":\"%s\",\"Error\":\"%s\",\"StorageError\":\"%s\",\"HardwareBackend\":true,"
+  snprintf(out,size,"{\"State\":\"%s\",\"Error\":\"%s\",\"StorageError\":\"%s\",\"DisableReason\":\"%s\",\"HardwareBackend\":true,"
     "\"HardwareLocked\":false,\"Initialized\":%s,\"PinsConfigured\":%s,\"Communication\":%s,\"Enabled\":%s,\"Busy\":%s,"
     "\"Position\":%lld,\"PositionValid\":%s,\"AbsolutePosition\":false,\"Unit\":\"Microsteps\",\"RequestedMove\":%d,"
     "\"MoveId\":\"%s\",\"LastMoveId\":\"%s\",\"LastResult\":\"%s\",\"LastError\":\"%s\","
@@ -71,7 +71,7 @@ void TmotorStatusJson(char* out,size_t size) {
     "\"NominalRun_uA\":%u,\"NominalHold_uA\":%u,\"IRUN\":%u,\"IHOLD\":%u,\"VSENSE\":%u,"
     "\"RegistersApplied\":%s,\"CurrentRegisterReadback\":\"NotSupported_WriteOnly\","
     "\"SpeedUnit\":\"Microsteps/s\",\"AccelUnit\":\"Microsteps/s^2\",\"MaxMoveMicrosteps\":4096,\"MaxDuration_s\":120,\"HoldAfterMove\":false}",
-    TmotorRuntime.state(),TmotorRuntime.error(),TmotorStorageError,TmotorRuntime.enabled()?"true":"false",pins?"true":"false",
+    TmotorRuntime.state(),TmotorRuntime.error(),TmotorStorageError,TmotorRuntime.disableReason(),TmotorRuntime.enabled()?"true":"false",pins?"true":"false",
     TmotorRuntime.enabled()&&d.communication?"true":"false",TmotorRuntime.enabled()?"true":"false",TmotorRuntime.busy()?"true":"false",
     (long long)TmotorRuntime.position(),TmotorRuntime.positionValid()?"true":"false",TmotorRuntime.requested(),
     id,last_id,last.state,last.error,s.address,s.rsense_uohm/1000000,s.rsense_uohm%1000000,s.rsense_set?"true":"false",s.reverse?1:0,
