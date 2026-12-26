@@ -1,5 +1,9 @@
 # Untersuchung der ersten realen UART-Diagnose
 
+> Historischer Entwicklungsstand. Aktuelle GPIO-Zuordnung, Persistenz, Rsense,
+> Befehle und Abnahme: [Universeller TMC2209-Treiber](tmc2209.md).
+> Die funktionierende OLED-Integration ist inzwischen benutzerseitig bestätigt.
+
 ## Beobachtung und belastbare Ursache
 
 Der Benutzer bestätigt erfolgreichen Flash/Boot auf ESP32-PICO-D4 (4 MB),

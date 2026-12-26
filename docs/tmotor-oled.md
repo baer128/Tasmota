@@ -1,5 +1,9 @@
 # LILYGO T-Motor OLED: nativer Tasmota-Treiber und Konsolentest
 
+> Historischer Entwicklungsstand. Aktuelle GPIO-Zuordnung, Persistenz, Rsense,
+> Befehle und Abnahme: [Universeller TMC2209-Treiber](tmc2209.md).
+> Die funktionierende OLED-Integration ist inzwischen benutzerseitig bestätigt.
+
 Stand: 25.12.2026. Vom Benutzer am Board bestätigt: GPIO21=SCL,
 GPIO22=SDA, I²C-Bus 1 und ACK an 0x3C. Damit ist der zuvor dokumentierte
 SDA/SCL-Widerspruch für dieses konkrete Board geklärt. Ein I²C-ACK allein

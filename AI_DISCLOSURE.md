@@ -112,3 +112,12 @@ defaults remain 100/200; pulse-rate ceilings remain 10000/1000000. Regression
 tests compare identical pulse timing across all nine resolutions. No jerk,
 additional motion commands or feeder logic were introduced. Evidence is in
 `docs/tmotor-pulse-units-results.json`; earlier unit statements are historical.
+
+On 2026-12-26, the universal driver task added optional USE_TMC2209, native
+GPIO roles, persistent decimal Rsense/current ceiling/reverse settings, native
+web configuration, and asynchronous job events through existing MQTT/Rules/Berry.
+AI-assisted changes include shared validation, simulated SDK/HTTP/persistence
+tests, documentation and local builds. Previous electrical and OLED observations
+are user-reported; new features have not been physically tested. See
+`docs/tmc2209.md` and `docs/tmc2209-results.json`. No hardware access, flashing,
+remote repository writes or publication were performed.

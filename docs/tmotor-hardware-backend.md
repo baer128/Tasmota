@@ -1,5 +1,9 @@
 # T-Motor: echtes Diagnose-Backend mit fester Bewegungssperre
 
+> Historischer Diagnoseaufbau. Der aktuelle universelle Treiber verwendet
+> `USE_TMC2209`, konfigurierbare GPIOs und Rsense sowie explizite Motorfreigabe.
+> Siehe [aktuelle Anleitung](tmc2209.md).
+
 **Aktuelle Strom-/Modusprüfung:** [Strombereich und explizite SpreadCycle-Diagnose](tmotor-current-policy.md).
 UART an Adresse 3 ist inzwischen benutzerseitig bestätigt. Die nachfolgenden
 StealthChop-Standardwerte/Fehlerantworten dokumentieren den vorherigen Stand.

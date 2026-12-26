@@ -1,5 +1,9 @@
 # T-Motor: explizite Motorsteuerung per Konsole
 
+> Historischer Entwicklungsstand. Aktuelle GPIO-Zuordnung, Persistenz, Rsense,
+> Befehle und Abnahme: [Universeller TMC2209-Treiber](tmc2209.md).
+> Die funktionierende OLED-Integration ist inzwischen benutzerseitig bestätigt.
+
 Stand: 26.12.2026. **Dieser Build ist bewegungsfähig.** Er ersetzt die
 permanente Bewegungssperre der älteren Diagnose-Builds auf ausdrücklichen Auftrag.
 Der Dateiname `tasmota32-tmotor-hwtest` bleibt aus Kompatibilitätsgründen erhalten.

@@ -1,5 +1,9 @@
 # Strombereich und Chopperauswahl nach erfolgreicher UART-Diagnose
 
+> Historischer Entwicklungsstand. Aktuelle GPIO-Zuordnung, Persistenz, Rsense,
+> Befehle und Abnahme: [Universeller TMC2209-Treiber](tmc2209.md).
+> Die funktionierende OLED-Integration ist inzwischen benutzerseitig bestätigt.
+
 Stand: 25.12.2026. Benutzerbestätigung: Adresse 3, Communication,
 RegistersVerified, CurrentWriteAck, RmtAllocated jeweils true, IFCNT=4 und
 ReadResult=ValidReply. Damit ist der zuvor offene IOIN-Abbruch für diesen

@@ -1,7 +1,6 @@
 ![Tasmota logo](/tools/logo/TASMOTA_FullLogo_Vector.svg#gh-light-mode-only)![Tasmota logo](/tools/logo/TASMOTA_FullLogo_Vector_White.svg#gh-dark-mode-only)
 
-Aktuelle lokale Motorsteuerung: [Konsolenbefehle und kontrollierter Ersttest](docs/tmotor-motion.md). Der neue T-Motor-Build kann nach explizitem `StepperEnable 1` Motorstrom und Bewegung freigeben.
-
+Aktueller Stand: [Universeller TMC2209-Treiber](docs/tmc2209.md) mit konfigurierbaren GPIOs, persistenter Web-/Konsolenkonfiguration und asynchronen Rules-/Berry-Ereignissen. Motorstrom und Bewegung erfordern ausdrücklich `StepperEnable 1`.
 ## Unofficial LILYGO T-Motor fish feeder project
 
 This fork starts from Tasmota **v16.1.0**, commit

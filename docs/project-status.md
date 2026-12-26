@@ -2,7 +2,17 @@
 
 Stand: 26.12.2026 (Europe/Berlin).
 
-## Aktuell: explizite Motorsteuerung
+## Aktuell: universeller optionaler TMC2209-Treiber
+
+`USE_TMC2209` nutzt normale Tasmota-GPIO-Rollen, konfigurierbares persistentes
+R_SENSE, Reverse, Stromgrenze, native Webkonfiguration und eindeutige asynchrone
+Auftragsmeldungen für MQTT/Rules/Berry. [Bedienung und Migration](tmc2209.md),
+[Audit](tmc2209-development.md), [Testergebnisse](tmc2209-results.json).
+Alte GPIO-Einstellung `None` muss vor Betrieb bei abgeschalteter Motorversorgung
+migriert werden. OLED SSD1306 64×32 / uDisplay 17 ist jetzt benutzerseitig bestätigt
+und unverändert. Neue universelle Funktionen sind noch nicht am Board abgenommen.
+
+## Historisch: explizite Motorsteuerung
 
 Auf ausdrücklichen Benutzerauftrag ersetzt der bewegungsfähige Build die
 permanente Bewegungssperre. [Befehle, Grenzen und Ersttest](tmotor-motion.md)

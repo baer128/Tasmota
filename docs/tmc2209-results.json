@@ -1,0 +1,251 @@
+{
+  "date": "2026-12-26",
+  "source_commit": "29214ab2d2ca9e613bed713c7b79da012b9c1c7f",
+  "scope": "Optional universal single-motor TMC2209, native GPIO/web, persistent Rsense/reverse/current ceiling, async job events",
+  "host_tests": {
+    "status": "PASS",
+    "runs": 8,
+    "ubsan": true,
+    "c11_header_check": "PASS",
+    "sdk_http_filesystem": "simulated; real backend/handler/JSON parser code executed",
+    "event_reentrancy_shutdown": "PASS, simulated Rules callbacks",
+    "log": "build_output/logs/tmc2209-host-final.log"
+  },
+  "build": {
+    "environment": "tasmota32-tmotor-hwtest",
+    "status": "SUCCESS",
+    "log": "build_output/logs/tmc2209-release-build.log",
+    "compiled_objects": 1664,
+    "flash_bytes": 1426354,
+    "static_ram_bytes": 60724,
+    "warnings": [
+      "<command-line>: warning: '__STDC_WANT_LIB_EXT1__' redefined",
+      "<command-line>: warning: '__STDC_WANT_LIB_EXT1__' redefined",
+      "<command-line>: warning: '__STDC_WANT_LIB_EXT1__' redefined",
+      "<command-line>: warning: '__STDC_WANT_LIB_EXT1__' redefined",
+      "<command-line>: warning: '__STDC_WANT_LIB_EXT1__' redefined",
+      "<command-line>: warning: '__STDC_WANT_LIB_EXT1__' redefined"
+    ],
+    "artifacts": [
+      {
+        "path": "build_output/firmware/tasmota32-tmotor-hwtest.bin",
+        "bytes": 1426928,
+        "sha256": "f2644f8021fc134545a446d33c459e33eeabad458b43e06720dca86d232ad3e4"
+      },
+      {
+        "path": "build_output/firmware/tasmota32-tmotor-hwtest.factory.bin",
+        "bytes": 2344432,
+        "sha256": "07a3efa7fe538d934929e384bcfe4595a34e6826cb6901be2cba5dba9f5020de"
+      },
+      {
+        "path": ".pio/build/tasmota32-tmotor-hwtest/firmware.elf",
+        "bytes": 10939148,
+        "sha256": "19c46911d1520082b26d3588b4d64e63bccc565ef2541edf766ec698069d1d4c"
+      }
+    ],
+    "clean_empty_object_cache": true,
+    "app_partition_bytes": 2949120,
+    "app_partition_free_bytes": 1522192,
+    "rmt_callback_iram": "PASS"
+  },
+  "compatibility_build": {
+    "environment": "tasmota32c3-tmc2209",
+    "status": "SUCCESS",
+    "log": "build_output/logs/tmc2209-c3-final-build.log",
+    "compiled_objects": 2,
+    "flash_bytes": 2282776,
+    "static_ram_bytes": 65048,
+    "warnings": [],
+    "artifacts": [
+      {
+        "path": "build_output/firmware/tasmota32c3-tmc2209.bin",
+        "bytes": 2283488,
+        "sha256": "6e84a8c6b21b7ea9683e17e08f5bc9828407b9d09fcb63aff6ac9de6f0d275a3"
+      },
+      {
+        "path": "build_output/firmware/tasmota32c3-tmc2209.factory.bin",
+        "bytes": 3200992,
+        "sha256": "e380059f2a75a17e68303aaed6ef38437269f9daa03c518ada1e6e658b867e09"
+      }
+    ]
+  },
+  "feature_off_build": {
+    "environment": "tmotor-base",
+    "status": "SUCCESS",
+    "log": "build_output/logs/tmc2209-feature-off-build.log",
+    "compiled_objects": 163,
+    "flash_bytes": 1396342,
+    "static_ram_bytes": 60316,
+    "warnings": [],
+    "artifacts": [
+      {
+        "path": "build_output/firmware/tmotor-base.bin",
+        "bytes": 1396912,
+        "sha256": "03569db3a33e1fd3ec65aae81b1a5b487c16314ac6df2112efae299777d49b42"
+      },
+      {
+        "path": "build_output/firmware/tmotor-base.factory.bin",
+        "bytes": 2314416,
+        "sha256": "becdd2449f4901c84866620fdd040aec1ffe134a42520c3fff817818d0d6c24a"
+      }
+    ]
+  },
+  "feature_off_link_map": "PASS: no backend, web handler, Xdrv125 symbols",
+  "existing_gpio_enum_ids": "unchanged; five roles appended",
+  "protected_files_unchanged_sha256": {
+    "partitions/esp32_partition_app2880k_fs320k.csv": "87247d833603f6670e4c42e833e23ff89b5d2f8c3d3c04ea0ad41f398e0f970c",
+    "boards/esp32.json": "877ae21b40507c6704266f0389aa0624beeb11c4bae6215c9169af6fa8d6839d",
+    "variants/tasmota/tasmota32-safeboot.bin": "22c7984df5a56ce961ecab3050165994bfe2e21122967b28f0a2b7c8a48b4e66",
+    "include/tmotor_display.h": "edc42026cace43f94eee583b6b4e1a65b6a680cd2a39483bbdf090adb97e4755",
+    "include/tmotor_hardware.h": "7a319f91d3ea3f8deb7ea440f1f263f9a82cc4b6ffc54c37311736c9d4563603",
+    "tasmota/user_config_override.h": "0760c2568384e3db8196afa2b1ad8ed4bfe7d9fe71470c3e0aad618320b8d159",
+    "tasmota/include/tasmota_version.h": "c1c38c1382e3fa7df8f79f48b263c32f42d5101c6e56ef371be602573e609bef"
+  },
+  "embedded": {
+    ".pio/build/tasmota32-tmotor-hwtest/bootloader.bin": {
+      "path": ".pio/build/tasmota32-tmotor-hwtest/bootloader.bin",
+      "bytes": 16608,
+      "sha256": "2de0a4b17d963b9a1a10aedd928e02549629043f4569efb240d6fd5b09e50c20",
+      "offset": 4096
+    },
+    ".pio/build/tasmota32-tmotor-hwtest/partitions.bin": {
+      "path": ".pio/build/tasmota32-tmotor-hwtest/partitions.bin",
+      "bytes": 3072,
+      "sha256": "df5164adef86e2e25528e7ff467f688838d319dd4515ba1a2ba41a9d35a4b73f",
+      "offset": 32768
+    },
+    "variants/tasmota/tasmota32-safeboot.bin": {
+      "path": "variants/tasmota/tasmota32-safeboot.bin",
+      "bytes": 798976,
+      "sha256": "22c7984df5a56ce961ecab3050165994bfe2e21122967b28f0a2b7c8a48b4e66",
+      "offset": 65536
+    },
+    "build_output/firmware/tasmota32-tmotor-hwtest.bin": {
+      "path": "build_output/firmware/tasmota32-tmotor-hwtest.bin",
+      "bytes": 1426928,
+      "sha256": "f2644f8021fc134545a446d33c459e33eeabad458b43e06720dca86d232ad3e4",
+      "offset": 917504
+    },
+    "/home/tom/.local/share/tasmota-platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin": {
+      "path": "/home/tom/.local/share/tasmota-platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin",
+      "bytes": 8192,
+      "sha256": "f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0",
+      "offset": 57344
+    }
+  },
+  "partitions": [
+    {
+      "name": "nvs",
+      "type": 1,
+      "subtype": 2,
+      "offset": 36864,
+      "size": 20480
+    },
+    {
+      "name": "otadata",
+      "type": 1,
+      "subtype": 0,
+      "offset": 57344,
+      "size": 8192
+    },
+    {
+      "name": "safeboot",
+      "type": 0,
+      "subtype": 0,
+      "offset": 65536,
+      "size": 851968
+    },
+    {
+      "name": "app0",
+      "type": 0,
+      "subtype": 16,
+      "offset": 917504,
+      "size": 2949120
+    },
+    {
+      "name": "spiffs",
+      "type": 1,
+      "subtype": 130,
+      "offset": 3866624,
+      "size": 327680
+    }
+  ],
+  "image_headers": {
+    "app": {
+      "chip_id": 0,
+      "mode": "DIO",
+      "flash_MB": 4,
+      "segment_checksum": "PASS",
+      "appended_sha256": "PASS"
+    },
+    "bootloader": {
+      "chip_id": 0,
+      "mode": "DIO",
+      "flash_MB": 4,
+      "segment_checksum": "PASS",
+      "appended_sha256": "PASS"
+    }
+  },
+  "tested_sources_sha256": {
+    "include/generic_stepper.h": "85e16dd2dbaee156142f7de1066c1a2666f1cebccaa386f89941629153366daf",
+    "include/tmc2209_pins.h": "dec311da922ca2c67c051a57fd1950f5ce41c7501fbfeb534929d1de42ff8a97",
+    "include/tmc2209_settings.h": "d110e675dbf04624c3ed6d4b03c0aa86dd2a91c1bb2673e572cc23f2adb030d3",
+    "include/tmc2209_tasmota.h": "cf0f1105c56aa00cb84ac48c3567361cfd6aa56d8439f35b5636018f0a11c709",
+    "include/tmc2209_web.h": "fa9ae8d04b89e0ec5358e0ab26646bf7d25d1d67950b04965f19a2552997a8ee",
+    "include/tmotor_backend.h": "2b3b8ba66b8c05e1bc6a6e8d1484cbd77a1076ed39bb02face4991ce420ae82b",
+    "include/tmotor_motion.h": "aae53749738344e0a09b28a17b25bc019a5c7b9072791e010edd0eec2a4fca93",
+    "include/tmotor_policy.h": "9d663e8b4ce76871967e04601f71f05c1ffe2ea0385e84b58917dc04b926550e",
+    "include/tmotor_runtime.h": "195ec8e55def63c1ca6ba0d6faad8c454cf4badd11ab795722ec0b411edc08f5",
+    "platformio_tasmota_cenv.ini": "e54a5185aab60c5ea1666b9e091e9ddce4d7271ba59f4f4b9eab7bd0267d7613",
+    "tasmota/generic_stepper.cpp": "bdbc1a9bbfff74dfa10417f26c86054078645fcc2c6a0a29041ef5fed6508d93",
+    "tasmota/include/tasmota_template.h": "027cf1168bccb6d16157ccaf9d21ba820bdba4bd2d50b4f903e6e3bece18b803",
+    "tasmota/tasmota_xdrv_driver/xdrv_125_generic_stepper.ino": "03c46c823481370d83da346a19bd4fd5ad159566560cfff2006f829e39109f83",
+    "tasmota/tmotor_backend.cpp": "d773709ea02e48cc28b56ac5b026bb9ec4d2d069b34bdfa5bcc8cb94e9941a6d",
+    "tests/stepper/fakes/Arduino.h": "8a59da8394c67591a2e99ab673339a4c7870b0fb2f2f7ef34afd554709506658",
+    "tests/stepper/fakes/TMCStepper.h": "6c4647ad430461ba8c3a84c8410d06ccef9b37c11b669ba766bc692be228a218",
+    "tests/stepper/fakes/TasmotaSerial.h": "aa6cddebac1b3c63c14e335e7dca5eec5eae86b99b6769913e9877bac394177a",
+    "tests/stepper/fakes/esp32-hal-uart.h": "4426dd606ba40f6490e1ef8e24d540019b07dc66c093190a95131e28f7946c82",
+    "tests/stepper/fakes/esp_heap_caps.h": "8a59da8394c67591a2e99ab673339a4c7870b0fb2f2f7ef34afd554709506658",
+    "tests/stepper/fakes/esp_system.h": "8a59da8394c67591a2e99ab673339a4c7870b0fb2f2f7ef34afd554709506658",
+    "tests/stepper/fakes/sdk.h": "22e0e970f7678d98e8c103bf622e358015315c8af6ed4103029feba3edf770ca",
+    "tests/stepper/fakes/tasmota_web.h": "35e91a48e43d74db871a568a960a54ee42ad61210f1ee439bbe14abc245158f9",
+    "tests/stepper/test_backend.cpp": "427bd79f0835334e99d91fbbceda252491f8cf9b51e67195ddbffda6fffdc413",
+    "tests/stepper/test_commands.cpp": "3212309fe847df4f68ce0e860e05e86556f65b8c6254a8af6f67f0782197358b",
+    "tests/stepper/test_controller.cpp": "c699fb2538981f8ad8e43bb8667e4a74dea33acc2d9afb3007944566104472e6",
+    "tests/stepper/test_motion.cpp": "8580544959482a2b0089a43357f4bc0933df070aa95f7e8dfae61e53f8c6fa2a",
+    "tests/stepper/test_policy.cpp": "bc31fd9bf6752b85f93bf7d5c0d2dfcbae09163be7832cc2e285412b1c031d36",
+    "tests/stepper/test_uart_registry.cpp": "c936667929f4c8e30ff0440bae48479ec5f8b64cb7039cd001ef7aab09877cc3",
+    "tests/stepper/test_universal.cpp": "263d87aa55965745fe38719ea6596150e93f2c7548e50b65d007dfb1be440590",
+    "tools/test-stepper.sh": "9b84c7eef5f4b496cdbd4477b5bf8a349166f74b93aded11a0ad9a88e74d33ac",
+    "tools/verify-tmc2209.py": "4aff1e50ec1bb33a85e1d0cc79882c2ad703324c8ccac2b7a164802171c85576"
+  },
+  "hardware_verification": {
+    "user_reported_prior": [
+      "UART address 3",
+      "register access",
+      "SpreadCycle configuration",
+      "SSD1306 64x32 uDisplay model 17"
+    ],
+    "new_features_tested_on_device": false,
+    "agent_device_access": false,
+    "flashed": false,
+    "pushed": false
+  },
+  "logs_sha256": {
+    "build_output/logs/tmc2209-host-final.log": "2380ca09a1760b1ae17938aaf4157ad0afea23e153bd0a2dcd6d2d828c16157b",
+    "build_output/logs/tmc2209-clean.log": "df8f3e003e0acf66f879fcf4249e7b8cc264928329046cdc1d6179589c0b5772",
+    "build_output/logs/tmc2209-release-build.log": "c548bdaacfe2dde6664287bf617358c1b786e7794a76178463cfc73cda53ef05",
+    "build_output/logs/tmc2209-c3-final-build.log": "97c385c53de6a4a18ecd18a22de17608924e125d52ecf425185eeec56469dbc6",
+    "build_output/logs/tmc2209-feature-off-build.log": "5de1c3ab2244bbfbfccfad851609f628072bffc865f0513ddfeaddefc3afd68b"
+  },
+  "remaining_validation": [
+    "Boot/reset EN and STEP waveforms",
+    "physical Rsense and actual currents",
+    "RAM/latency under real workloads",
+    "motor load/ramp/reverse/abort",
+    "browser JavaScript and rendering",
+    "real Berry/MQTT event delivery",
+    "persistent settings after real reset and power-loss during writes",
+    "ESP32-C3 electrical operation"
+  ]
+}

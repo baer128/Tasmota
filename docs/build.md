@@ -11,9 +11,10 @@ Der gesperrte Adapter-Prototyp wird mit
 `./tools/build-tmotor.sh -e tasmota32-tmotor-stepper` gebaut; siehe
 [stepper-adapter.md](stepper-adapter.md). Hosttests: `./tools/test-stepper.sh`.
 
-Das echte, weiterhin bewegungsgesperrte Diagnosebackend wird mit
-`./tools/build-tmotor.sh -e tasmota32-tmotor-hwtest` gebaut. Voraussetzungen und
-Grenzen stehen in [tmotor-hardware-backend.md](tmotor-hardware-backend.md).
+Der aktuelle universelle und ausdrücklich bewegungsfähige TMC2209-Treiber wird
+mit `./tools/build-tmotor.sh -e tasmota32-tmotor-hwtest` gebaut. Voraussetzungen,
+GPIO-Migration und Sicherheitsverhalten stehen in [tmc2209.md](tmc2209.md).
+Der zusätzliche generische Kompatibilitätsbuild heißt `tasmota32c3-tmc2209`.
 Es verwendet unverändert dasselbe Board-/Partitions-/Safeboot-Layout.
 
 ## Einrichtung und Befehle
