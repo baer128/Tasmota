@@ -183,6 +183,16 @@ void CmndStepperHardwareTest(void) {
 }
 #endif
 
+#ifdef USE_TMC2209
+// Keep the telemetry buffer off EVERY other driver-hook call stack. With LTO,
+// a block-local array in FUNC_JSON_APPEND reserved 2448 bytes in Xdrv125 even
+// for FUNC_COMMAND, on top of settings/filesystem frames. Preserve this boundary.
+__attribute__((noinline)) void TmotorAppendStatus(void) {
+  char json[2304]; TmotorStatusJson(json,sizeof(json));
+  ResponseAppend_P(PSTR(",\"Stepper\":%s"),json);
+}
+#endif
+
 bool Xdrv125(uint32_t function) {
   switch (function) {
     case FUNC_COMMAND: return DecodeCommand(kGenericStepperCommands, GenericStepperCommands);
@@ -201,11 +211,9 @@ bool Xdrv125(uint32_t function) {
       TmotorFlushSettings();
       TmotorPublishEvent();
       break;
-    case FUNC_JSON_APPEND: {
-      char json[2304]; TmotorStatusJson(json,sizeof(json));
-      ResponseAppend_P(PSTR(",\"Stepper\":%s"),json);
+    case FUNC_JSON_APPEND:
+      TmotorAppendStatus();
       break;
-    }
     case FUNC_RESET_SETTINGS:
       TmotorRuntime.stop();
       TmotorApplySettings(tmotor::MotionSettings{});

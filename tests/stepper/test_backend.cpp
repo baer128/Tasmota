@@ -40,7 +40,18 @@ void Response_P(const char* fmt,...) { va_list ap;va_start(ap,fmt);vsnprintf(res
 void ResponseAppend_P(const char* fmt,...) { size_t n=strlen(response);va_list ap;va_start(ap,fmt);vsnprintf(response+n,sizeof(response)-n,fmt,ap);va_end(ap); }
 void (*event_callback)()=nullptr;
 void MqttPublishPrefixTopicRulesProcess_P(unsigned,const char*) { events.emplace_back(response); if(event_callback) event_callback(); }
-bool DecodeCommand(const char*,void (* const*)(void)) {return false;}
+std::string requested_command;
+unsigned command_dispatches=0;
+bool DecodeCommand(const char* names,void (* const handlers[])(void)) {
+  std::string table=names;
+  size_t from=table.find('|')+1; unsigned index=0;
+  while(from<table.size()) {
+    size_t end=table.find('|',from); if(end==std::string::npos) end=table.size();
+    if(table.substr(from,end-from)==requested_command) { ++command_dispatches;handlers[index]();return true; }
+    ++index;from=end+1;
+  }
+  return false;
+}
 #ifdef USE_WEBSERVER
 #include "fakes/tasmota_web.h"
 #endif

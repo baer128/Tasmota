@@ -4,14 +4,8 @@
 #undef main
 void command(const char* name,const char* payload="") {
   XdrvMailbox.data=const_cast<char*>(payload); XdrvMailbox.data_len=strlen(payload);
-  std::string table=kGenericStepperCommands;
-  size_t from=table.find('|')+1; unsigned index=0;
-  while(from<table.size()) {
-    size_t end=table.find('|',from); if(end==std::string::npos) end=table.size();
-    if(table.substr(from,end-from)==name) { GenericStepperCommands[index](); return; }
-    ++index; from=end+1;
-  }
-  assert(false);
+  requested_command=name;
+  assert(Xdrv125(FUNC_COMMAND));
 }
 void expect(const char* name,const char* payload,const char* error) {
   command(name,payload); if(!strstr(response,error)) fprintf(stderr,"%s %s => %s expected %s\n",name,payload,response,error);
@@ -48,6 +42,33 @@ void postDefaults() {
 }
 #ifndef STEPPER_STREAM_SUITE
 int main() {
+  // Exercise the real dispatcher as well as setters/persistence. In the ESP32
+  // ELF its frame must stay small even though FUNC_JSON_APPEND formats status.
+  fresh();events.clear();
+  const unsigned dispatch_before=command_dispatches;
+  for(unsigned i=0;i<1000;++i) {
+    const auto speed=std::to_string(i%2 ? 200000 : 10000);
+    const auto accel=std::to_string(i%2 ? 1000000 : 50000);
+    const auto microsteps=std::to_string(1U<<(i%9));
+    expect("Speed",speed.c_str(),"None");
+    expect("Accel",accel.c_str(),"None");
+    expect("Microsteps",microsteps.c_str(),"None");
+    expect("Interpolation",i%2 ? "1" : "0","None");
+    TmotorLoadSettings();
+    assert(TmotorRuntime.settings().speed==std::stoul(speed));
+    assert(TmotorRuntime.settings().accel==std::stoul(accel));
+    assert(TmotorRuntime.settings().microsteps==std::stoul(microsteps));
+    assert(TmotorRuntime.settings().interpolate==bool(i%2));
+    assert(!TmotorRuntime.enabled() && !TmotorRuntime.busy());
+    assert(!strcmp(TmotorRuntime.state(),"Disabled") && TmotorRuntime.position()==0);
+    assert(fake::state.calls.empty() && fake::state.tx.empty());
+    assert(!fakeTask() && !fake::state.counter && !fake::state.channel && !fake::state.encoder);
+    noMotion();
+  }
+  assert(command_dispatches-dispatch_before==4000 && events.empty());
+  // Telemetry still emits a complete object through the extracted helper.
+  response[0]=0;Xdrv125(FUNC_JSON_APPEND);
+  assert(strstr(response,",\"Stepper\":{") && strstr(response,"\"StreamDiagnostic\":{") && response[strlen(response)-1]=='}');
   fresh(); events.clear();
   tmotor::MotionSettings defaults;
   assert(!strcmp(TmotorRuntime.configure(defaults),"None"));
