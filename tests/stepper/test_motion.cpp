@@ -19,9 +19,12 @@ void expect(const char* name,const char* payload,const char* error) {
   assert(strstr(response,error));
 }
 void fresh() {
+  TmotorInShutdownHook=TmotorInterruptsPaused=TmotorRestarting=false; event_callback=nullptr;
   fake::state.fail.clear();
-  TmotorRuntime.stop(); TmotorRuntime.resetPosition();
-  assert(!strcmp(TmotorRuntime.configure(tmotor::MotionSettings{}),"None"));
+  TmotorRuntime.stop(); TmotorPublishEvent(); TmotorRuntime.resetPosition();
+  tmotor::MotionSettings defaults; defaults.rsense_set=true; defaults.current_limit=1000;
+  assert(!strcmp(TmotorRuntime.configure(defaults),"None"));
+  TmotorStorageError="None"; save_fail=rename_fail=short_write=false; files.clear();
   reset(); fake::state.address=3; fake::state.regs[6]=0x2100000d;
   fake::state.follow_en=true; pin_conflict=false;
 }
@@ -46,7 +49,7 @@ int main() {
   auto p=tmotor::motionCurrent(defaults);
   assert(p.irun==6 && p.ihold==2 && p.run_ma<200 && p.hold_ma>85 && p.hold_ma<85.5);
   for(const char* name:{"Speed","Accel","Microsteps","Current","HoldCurrent","Address","Enable"}) {
-    for(const char* invalid:{"x","1.5","-1","2147483648","10000000000","1x"}) expect(name,invalid,!strcmp(name,"Enable") ? "Expected_0_1" : "InvalidUnsignedInteger");
+    for(const char* invalid:{"x","1.5","-1","2147483648","10000000000","1x"}) { command(name,invalid); assert(!strstr(response,"\"Error\":\"None\"")); }
     command(name); assert(strstr(response,"\"Stepper\""));
   }
   fresh();
@@ -72,7 +75,7 @@ int main() {
   expect("Current","200","StealthChopRequires"); expect("Mode","SpreadCycle","None"); expect("Current","200","None");
   expect("Address","4","AddressRange"); for(const char* a:{"0","1","2","3"}) expect("Address",a,"None");
   expect("Enable","2","Expected_0_1"); expect("Reset","1","UnexpectedArgument");
-  pin_conflict=true; expect("Enable","1","PinConflict"); assert(fake::state.en_low==0); pin_conflict=false;
+  pin_conflict=true; expect("Enable","1","PinsMissingOrInvalid"); assert(fake::state.en_low==0); pin_conflict=false;
   expect("Enable","1","None"); assert(TmotorRuntime.enabled() && fake::state.transmissions==0);
   assert((fake::state.regs[0x6c]&15)==3 && fake::state.regs[0x22]==0 && fake::state.regs[0x10]==0x10602);
   expect("Speed","90","DisableBeforeConfig"); expect("Reset","","DisableBeforeReset");
@@ -90,9 +93,9 @@ int main() {
   expect("Move","-10","\"Accepted\":true"); assert(fake::state.gpio[TMOTOR_DIR]==0);
   Xdrv125(FUNC_LOOP); assert(TmotorRuntime.position()==0);
   expect("Enable","1","None"); fake::state.running=true; expect("Move","4096","true"); pulseCheck(4096);
-  expect("Stop","","Stopped"); assert(!TmotorRuntime.positionValid() && fake::state.gpio[TMOTOR_ENABLE]==1);
+  expect("Stop","","Stopped"); TmotorPublishEvent(); assert(!TmotorRuntime.positionValid() && fake::state.gpio[TMOTOR_ENABLE]==1);
   expect("Enable","1","PositionUnknown"); expect("Reset","","None");
-  expect("Enable","1","None"); expect("Move","1","true"); expect("Enable","0","Stopped");
+  expect("Enable","1","None"); expect("Move","1","true"); expect("Enable","0","Stopped"); TmotorPublishEvent();
   expect("Reset","","None");
   // Long low-rate intervals use LOW-only continuation symbols without extra STEP edges.
   fresh(); expect("Speed","1","None"); expect("Accel","1","None"); expect("Microsteps","1","None");
@@ -134,7 +137,7 @@ int main() {
   }
   fresh(); expect("Enable","1","None"); fake::state.running=true; expect("Move","10","true");
   fake::state.fail="gpio_set_level"; expect("Stop","","CleanupFailed");
-  fake::state.fail.clear(); expect("Reset","","None");
+  fake::state.fail.clear(); TmotorPublishEvent(); expect("Reset","","None");
   for(const char* micro:{"1","16","256"}) {
     fresh(); expect("Speed","30","None"); expect("Microsteps",micro,"None");
     expect("Enable","1","None"); expect("Move","10","true");

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#if defined(USE_GENERIC_STEPPER) || defined(STEPPER_HOST_TEST)
+#if defined(USE_TMC2209) || defined(USE_GENERIC_STEPPER) || defined(STEPPER_HOST_TEST)
 #include "generic_stepper.h"
 #include <cmath>
 #include <limits>

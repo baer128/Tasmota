@@ -9,8 +9,29 @@
 #include <vector>
 #include <algorithm>
 #include <cstdlib>
+#include "tmotor_hardware.h"
 #include "tmotor_policy.h"
+#include <cstring>
+#include <cctype>
+#include <map>
 #include "../../../lib/default/TasmotaSerial-3.7.0/src/TasmotaUartRegistry.h"
+class __FlashStringHelper;
+class String : public std::string {
+ public:
+  using std::string::string;
+  String() = default;
+  String(const std::string& s):std::string(s) {}
+  String(const __FlashStringHelper* s):std::string(reinterpret_cast<const char*>(s)) {}
+  void toLowerCase() { for(char& c:*this) c=std::tolower(static_cast<unsigned char>(c)); }
+  bool startsWith(const String& s) const { return compare(0,s.size(),s)==0; }
+};
+#define pgm_read_byte(p) (*reinterpret_cast<const unsigned char*>(p))
+#define strcmp_P strcmp
+#define strcasecmp_P strcasecmp
+#define SOC_GPIO_PIN_COUNT 40
+#define GPIO_IS_VALID_GPIO(p) ((p)>=0 && (p)<40)
+#define GPIO_IS_VALID_OUTPUT_GPIO(p) ((p)>=0 && (p)<34)
+inline unsigned esp_random() { static unsigned n=100; return ++n; }
 class Stream {
  public:
   virtual ~Stream() = default;
@@ -44,6 +65,7 @@ struct State {
   std::vector<std::string> calls;
   TasmotaUartRegistry registry;
   bool installed[3] = {false,false,false};
+  int8_t console_rx=3, console_tx=1;
   bool channel=false, encoder=false, bad_crc=false, wrong_master=false, bad_gconf=false;
   bool drop_write=false, force_en_low=false, foreign_install=false, no_echo=false, no_reply=false;
   bool wrong_register=false, truncated_reply=false;
@@ -54,6 +76,7 @@ struct State {
   unsigned gpio_mode[40] = {};
   unsigned now=0, enabled=0, transmissions=0, en_low=0, writes=0, gconf_writes=0;
   uint8_t address=0;
+  int enable_pin=TMOTOR_ENABLE, uart_rx=-1, uart_tx=-1;
   std::array<uint32_t,128> regs{};
   std::vector<uint8_t> tx, read_regs;
   std::deque<uint8_t> rx;
@@ -79,7 +102,7 @@ inline void receiveByte(uint8_t b) {
     } else {
       s.read_regs.push_back(reg);
       uint32_t v=s.regs[reg];
-      if(reg==6 && s.follow_en) v=(v & ~1U) | s.gpio[TMOTOR_ENABLE];
+      if(reg==6 && s.follow_en) v=(v & ~1U) | s.gpio[s.enable_pin];
       if(reg==6 && s.spread_changes && s.gconf_writes) v ^= 1U<<8;
       if(reg==0 && s.bad_gconf && s.gconf_writes) v ^= 16;
       uint8_t reply[]={5,uint8_t(s.wrong_master?0:255),uint8_t(s.wrong_register?reg+1:reg),uint8_t(v>>24),uint8_t(v>>16),uint8_t(v>>8),uint8_t(v),0};
@@ -106,7 +129,8 @@ inline int uart_param_config(int,const uart_config_t* c) {
   return fake::ok("uart_param_config") && c->baud_rate==115200 ? ESP_OK:ESP_FAIL;
 }
 inline int uart_set_pin(int,int tx,int rx,int,int) {
-  return fake::ok("uart_set_pin") && tx==27 && rx==26 ? ESP_OK:ESP_FAIL;
+  fake::state.uart_tx=tx; fake::state.uart_rx=rx;
+  return fake::ok("uart_set_pin") && GPIO_IS_VALID_OUTPUT_GPIO(tx) && GPIO_IS_VALID_GPIO(rx) ? ESP_OK:ESP_FAIL;
 }
 inline int uart_flush_input(int) { fake::state.rx.clear(); return fake::ok("uart_flush_input")?ESP_OK:ESP_FAIL; }
 inline int uart_wait_tx_done(int,int) { return fake::ok("uart_wait_tx_done")?ESP_OK:ESP_FAIL; }
@@ -124,7 +148,7 @@ inline int uart_read_bytes(int,void* out,size_t,int) {
 }
 inline int uart_get_buffered_data_len(int,size_t* n) { *n=fake::state.rx.size(); return ESP_OK; }
 inline int gpio_set_level(int pin,int level) {
-  if(pin==2 && !level) ++fake::state.en_low;
+  if(pin==fake::state.enable_pin && !level) ++fake::state.en_low;
   if(!fake::ok("gpio_set_level")) return ESP_FAIL;
   fake::state.gpio[pin]=level; return ESP_OK;
 }

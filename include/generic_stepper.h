@@ -25,6 +25,7 @@ struct Config {
   uint32_t speed_hz = 0;        // STEP pulses per second.
   uint32_t acceleration = 0;    // STEP pulses per second squared.
   uint32_t timeout_ms = 0;
+  bool reverse = false;
   uint8_t uart_address = 0;
 };
 

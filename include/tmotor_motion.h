@@ -8,6 +8,9 @@ constexpr unsigned MaxJobPulses = 4096;
 constexpr uint32_t MotionClock = 1000000; // 1 MHz fits the classic ESP32 APB divider.
 struct MotionSettings {
   uint16_t run = 200, hold = 85, microsteps = 16;
+  uint16_t current_limit = 200; // User-supplied motor/board ceiling, not a rating.
+  uint32_t rsense_uohm = 120000; // Editable provisional default; JSON stores decimal ohms.
+  bool rsense_set = false, reverse = false;
   uint32_t speed = 100, accel = 200; // STEP pulses/s and STEP pulses/s^2.
   uint8_t address = 3;
   bool spread = true;
@@ -16,9 +19,12 @@ struct MotionSettings {
 // *whole-mA nominal register value*: 85 mA selects 85.232 mA, not 56.821 mA.
 // This is an explicit <= 0.5 mA allowance, never a whole register-step uplift.
 inline CurrentPlan motionCurrent(const MotionSettings& s) {
-  return currentPlan(s.run, std::fmin(double(s.run), s.hold + 0.5), TMOTOR_R_SENSE_OHM);
+  return currentPlan(s.run, std::fmin(double(s.run), s.hold + 0.5), s.rsense_uohm / 1000000.0);
 }
 inline const char* validateMotion(const MotionSettings& s) {
+  if(s.rsense_uohm < 10000 || s.rsense_uohm > 1000000) return "RsenseRange_0.01_1.0_Ohm";
+  if(s.current_limit < 29 || s.current_limit > 1000) return "CurrentLimitRange_29_1000";
+  if(s.run > s.current_limit) return "RunExceedsCurrentLimit";
   if (s.address > 3) return "AddressRange_0_3";
   if (!s.microsteps || s.microsteps > 256 || (s.microsteps & (s.microsteps-1))) return "MicrostepsPowerOfTwo_1_256";
   if (!s.speed || s.speed > 10000) return "SpeedRange_1_10000";

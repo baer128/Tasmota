@@ -1,12 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#ifdef USE_TMOTOR_BACKEND
+#ifdef USE_TMC2209
 #include "tmotor_backend.h"
 #include <TasmotaSerial.h>
 #include <TMCStepper.h>
 #include <driver/gpio.h>
 #include <string.h>
 #include <esp_heap_caps.h>
+#include <esp32-hal-uart.h>
 namespace tmotor {
+bool HardwareBackend::setPins(const Pins& pins) {
+  if(!pins.distinct() || !GPIO_IS_VALID_OUTPUT_GPIO(pins.step) || !GPIO_IS_VALID_OUTPUT_GPIO(pins.dir) ||
+      !GPIO_IS_VALID_OUTPUT_GPIO(pins.enable) || !GPIO_IS_VALID_OUTPUT_GPIO(pins.tx) || !GPIO_IS_VALID_GPIO(pins.rx)) return false;
+  // A free UART1/2 is not enough: never reroute an active UART0 console pad.
+  const int console_rx=uart_get_RxPin(0), console_tx=uart_get_TxPin(0);
+  const int assigned[]={pins.step,pins.dir,pins.enable,pins.rx,pins.tx};
+  for(int pin:assigned) if(pin==console_rx || pin==console_tx) return false;
+  if(pins == pins_) return true;
+  if(approved_ || en_owned_ || serial_.port >= 0 || channel_ || encoder_) return false;
+  pins_=pins;
+  return true;
+}
+
 using generic_stepper::Config;
 using generic_stepper::Error;
 
@@ -35,16 +49,16 @@ void UartStream::flush() {
 }
 
 bool HardwareBackend::halt() {
-  if (!approved_ && !en_owned_) return false; // Only after explicit integration approval.
+  if (!pins_.distinct() || (!approved_ && !en_owned_)) return false; // Only after explicit integration approval.
   // Set latch before enabling output. Boot hook runs AFTER ROM strapping.
-  bool ok = gpio_set_level(gpio_num_t(TMOTOR_ENABLE), 1) == ESP_OK;
+  bool ok = gpio_set_level(gpio_num_t(pins_.enable), 1) == ESP_OK;
   if (ok) {
     // Keep the input buffer enabled: gpio_get_level() reads the pad, and
     // ESP-IDF returns zero unconditionally for output-only GPIOs.
-    ok = gpio_set_direction(gpio_num_t(TMOTOR_ENABLE), GPIO_MODE_INPUT_OUTPUT) == ESP_OK;
+    ok = gpio_set_direction(gpio_num_t(pins_.enable), GPIO_MODE_INPUT_OUTPUT) == ESP_OK;
     if (ok) en_owned_ = true;
   }
-  ok = ok && gpio_get_level(gpio_num_t(TMOTOR_ENABLE)) == 1;
+  ok = ok && gpio_get_level(gpio_num_t(pins_.enable)) == 1;
   power_ = false;
   if (rmt_enabled_) {
     if (rmt_disable(channel_) == ESP_OK) rmt_enabled_ = false;
@@ -79,7 +93,7 @@ Error HardwareBackend::reserveUart(const Config& config) {
   if (uart_param_config(port, &cfg) != ESP_OK) return Error::UartUnavailable;
   // Track pins before the call, including partial attachment on failure.
   uart_pins_ = true;
-  if (uart_set_pin(port, TMOTOR_UART_TX, TMOTOR_UART_RX, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) != ESP_OK)
+  if (uart_set_pin(port, pins_.tx, pins_.rx, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) != ESP_OK)
     return Error::UartUnavailable;
   diagnostic_.uart_ready = true;
   return Error::None;
@@ -179,7 +193,7 @@ Error HardwareBackend::verifyDriver(const Config& config) {
   const uint32_t gconf = chopperGconf(motion_ ? 0 : d.gconf, d.ioin, d.spreadcycle_requested);
   if (!checkedWrite(0x00, gconf, true)) return Error::CommunicationLost;
   d.current = currentPlan(config.run_rms_ma,
-      motion_ ? std::fmin(double(config.run_rms_ma), config.hold_rms_ma + 0.5) : config.hold_rms_ma, config.sense_ohm);
+      std::fmin(double(config.run_rms_ma), config.hold_rms_ma + 0.5), config.sense_ohm);
   if (!d.current.representable) return Error::InvalidConfig;
   uint32_t mres = 0;
   for (unsigned n = 256; n > config.microsteps; n >>= 1) ++mres;
@@ -216,7 +230,7 @@ Error HardwareBackend::reservePulseEngine(const Config&) {
   if (!approved_ || !diagnostic_.registers || channel_ || encoder_) return Error::EngineUnavailable;
   if (!halt()) return Error::StopFailed;
   rmt_tx_channel_config_t cfg{};
-  cfg.gpio_num = gpio_num_t(TMOTOR_STEP);
+  cfg.gpio_num = gpio_num_t(pins_.step);
   cfg.clk_src = RMT_CLK_SRC_DEFAULT;
   cfg.resolution_hz = MotionClock;
   cfg.mem_block_symbols = 64;
@@ -250,12 +264,12 @@ bool HardwareBackend::release() {
       else ok = false;
     }
     if (!channel_ && step_owned_) {
-      if (gpio_reset_pin(gpio_num_t(TMOTOR_STEP)) == ESP_OK) step_owned_ = false;
+      if (gpio_reset_pin(gpio_num_t(pins_.step)) == ESP_OK) step_owned_ = false;
       else ok = false;
     }
   }
   if (dir_owned_ && ok) {
-    if (gpio_reset_pin(gpio_num_t(TMOTOR_DIR)) == ESP_OK) dir_owned_ = false;
+    if (gpio_reset_pin(gpio_num_t(pins_.dir)) == ESP_OK) dir_owned_ = false;
     else ok = false;
   }
   if (uart_owned_) {
@@ -264,8 +278,8 @@ bool HardwareBackend::release() {
   }
   if (!uart_owned_) {
     if (uart_pins_) {
-      const bool tx = gpio_reset_pin(gpio_num_t(TMOTOR_UART_TX)) == ESP_OK;
-      const bool rx = gpio_reset_pin(gpio_num_t(TMOTOR_UART_RX)) == ESP_OK;
+      const bool tx = gpio_reset_pin(gpio_num_t(pins_.tx)) == ESP_OK;
+      const bool rx = gpio_reset_pin(gpio_num_t(pins_.rx)) == ESP_OK;
       if (tx && rx) uart_pins_ = false;
       else ok = false;
     }
@@ -289,6 +303,7 @@ bool HardwareBackend::bootDisable() {
 }
 
 bool HardwareBackend::prepareMotion(bool spreadcycle) {
+  if(!pins_.distinct()) return false;
   if (approved_ || cleanup_failed_ || serial_.port >= 0 || channel_ || encoder_) return false;
   diagnostic_ = Diagnostic{};
   diagnostic_.spreadcycle_requested = spreadcycle;
@@ -306,11 +321,11 @@ Error HardwareBackend::powerOn() {
   if (!checkedWrite(0x6c, chop, true)) return Error::CommunicationLost;
   diagnostic_.chopconf = chop;
   dir_owned_ = true;
-  if (gpio_set_level(gpio_num_t(TMOTOR_STEP), 0) != ESP_OK ||
-      gpio_set_level(gpio_num_t(TMOTOR_DIR), 0) != ESP_OK ||
-      gpio_set_direction(gpio_num_t(TMOTOR_DIR), GPIO_MODE_OUTPUT) != ESP_OK ||
-      gpio_set_level(gpio_num_t(TMOTOR_ENABLE), 0) != ESP_OK ||
-      gpio_get_level(gpio_num_t(TMOTOR_ENABLE)) != 0) return Error::StartFailed;
+  if (gpio_set_level(gpio_num_t(pins_.step), 0) != ESP_OK ||
+      gpio_set_level(gpio_num_t(pins_.dir), 0) != ESP_OK ||
+      gpio_set_direction(gpio_num_t(pins_.dir), GPIO_MODE_OUTPUT) != ESP_OK ||
+      gpio_set_level(gpio_num_t(pins_.enable), 0) != ESP_OK ||
+      gpio_get_level(gpio_num_t(pins_.enable)) != 0) return Error::StartFailed;
   power_ = true;
   return Error::None;
 }
@@ -360,7 +375,7 @@ bool HardwareBackend::start(int32_t pulses) {
     p.duration0=first; p.level1=1; p.duration1=4;
   }
   if (out != symbols) { halt(); return false; }
-  if (gpio_set_level(gpio_num_t(TMOTOR_DIR), pulses > 0) != ESP_OK) { halt(); return false; }
+  if (gpio_set_level(gpio_num_t(pins_.dir), (pulses > 0) != config_.reverse) != ESP_OK) { halt(); return false; }
   if (rmt_enable(channel_) != ESP_OK) { halt(); return false; }
   rmt_enabled_ = true;
   tx_done_.store(false, std::memory_order_relaxed);
@@ -390,8 +405,8 @@ generic_stepper::Sample HardwareBackend::sample() {
   return result;
 }
 
-Diagnostic HardwareBackend::diagnose(uint8_t address, bool physical_checks_confirmed) {
-  if (!physical_checks_confirmed || address > 3 || cleanup_failed_ || serial_.port >= 0 || channel_ || encoder_) {
+Diagnostic HardwareBackend::diagnose(uint8_t address, bool physical_checks_confirmed, const MotionSettings& settings) {
+  if (!physical_checks_confirmed || !pins_.distinct() || address > 3 || cleanup_failed_ || serial_.port >= 0 || channel_ || encoder_) {
     Diagnostic rejected;
     rejected.error = cleanup_failed_ ? Error::CleanupFailed : Error::HardwareLocked;
     return rejected;
@@ -399,16 +414,17 @@ Diagnostic HardwareBackend::diagnose(uint8_t address, bool physical_checks_confi
   motion_ = false;
   diagnostic_ = Diagnostic{};
   diagnostic_.address = address;
+  diagnostic_.spreadcycle_requested = settings.spread;
   approved_ = true;
   Config config;
-  config.sense_ohm = TMOTOR_R_SENSE_OHM;
-  config.run_rms_ma = TMOTOR_TEST_RUN_RMS_MA;
-  config.hold_rms_ma = TMOTOR_TEST_HOLD_RMS_MA;
-  config.motor_limit_rms_ma = TMOTOR_TEST_RUN_RMS_MA; // Diagnostic cap, not motor rating.
-  config.microsteps = TMOTOR_TEST_MICROSTEPS;
+  config.sense_ohm = settings.rsense_uohm / 1000000.0f;
+  config.run_rms_ma = settings.run;
+  config.hold_rms_ma = settings.hold;
+  config.motor_limit_rms_ma = settings.run; // Diagnostic cap, not motor rating.
+  config.microsteps = settings.microsteps;
   config.uart_address = address;
   config.speed_hz = 1000; config.acceleration = 1000; config.timeout_ms = 5000;
-  diagnostic_.current = currentPlan(config.run_rms_ma, config.hold_rms_ma, config.sense_ohm);
+  diagnostic_.current = currentPlan(config.run_rms_ma, std::fmin(double(config.run_rms_ma), config.hold_rms_ma + 0.5), config.sense_ohm);
   diagnostic_.stage = "Enable";
   diagnostic_.reason = "EnableNotHigh";
   Error error = Error::StopFailed;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #ifndef TMOTOR_BACKEND_H
 #define TMOTOR_BACKEND_H
-#ifdef USE_TMOTOR_BACKEND
+#ifdef USE_TMC2209
 #include <Arduino.h>
 #include <atomic>
 #include <driver/uart.h>
@@ -10,6 +10,7 @@
 #include "generic_stepper.h"
 #include "tmotor_policy.h"
 #include "tmotor_motion.h"
+#include "tmc2209_pins.h"
 namespace tmotor {
 struct Diagnostic {
   generic_stepper::Error error = generic_stepper::Error::HardwareLocked;
@@ -19,7 +20,7 @@ struct Diagnostic {
   bool communication = false, registers = false, current_write_ack = false;
   bool engine_checked = false, cleanup = true;
   bool uart_ready = false, ioin_read = false;
-  bool spreadcycle_requested = TMOTOR_TEST_SPREADCYCLE;
+  bool spreadcycle_requested = true;
   bool chopper_verified = false;
   const char* stage = "NotStarted";
   const char* reason = "None";
@@ -41,7 +42,9 @@ class UartStream : public Stream {
 class HardwareBackend : public generic_stepper::Backend {
  public:
   // Construction is IO-free. Every diagnostic needs a fresh explicit approval.
-  Diagnostic diagnose(uint8_t address, bool physical_checks_confirmed);
+  Diagnostic diagnose(uint8_t address, bool physical_checks_confirmed, const MotionSettings& settings);
+  bool setPins(const Pins& pins);
+  const Pins& pins() const { return pins_; }
   const Diagnostic& diagnostic() const { return diagnostic_; }
   generic_stepper::Error reserveUart(const generic_stepper::Config&) override;
   generic_stepper::Error verifyDriver(const generic_stepper::Config&) override;
@@ -65,6 +68,7 @@ class HardwareBackend : public generic_stepper::Backend {
   static bool IRAM_ATTR txDone(rmt_channel_handle_t, const rmt_tx_done_event_data_t*, void* context);
   uint8_t monitor_index_ = 0;
   int32_t requested_ = 0;
+  Pins pins_;
   UartStream serial_;
   generic_stepper::Config config_;
   Diagnostic diagnostic_;

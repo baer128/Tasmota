@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#if defined(ESP32) && defined(USE_GENERIC_STEPPER)
+#if defined(ESP32) && (defined(USE_TMC2209) || defined(USE_GENERIC_STEPPER))
 // Local experimental driver slot; recheck conflicts before rebasing upstream.
 #define XDRV_125 125
 
 #include "generic_stepper.h"
 
 // Motion-capable builds remain disabled at boot. Enable is an explicit command.
-#ifdef USE_TMOTOR_BACKEND
+#ifdef USE_TMC2209
 #include "tmotor_runtime.h"
 tmotor::HardwareBackend TmotorHardware;
 tmotor::Runtime TmotorRuntime(TmotorHardware);
+#include "tmc2209_tasmota.h"
+#ifdef USE_WEBSERVER
+#include "tmc2209_web.h"
+#endif
 #else
 generic_stepper::Controller GenericStepper;
 #endif
@@ -18,7 +22,7 @@ void CmndStepperStatus(void);
 void CmndStepperMove(void);
 void CmndStepperStop(void);
 
-#ifdef USE_TMOTOR_BACKEND
+#ifdef USE_TMC2209
 void CmndStepperHardwareTest(void);
 void CmndStepperSpeed(void);
 void CmndStepperAccel(void);
@@ -29,36 +33,26 @@ void CmndStepperMode(void);
 void CmndStepperEnable(void);
 void CmndStepperReset(void);
 void CmndStepperAddress(void);
-const char kGenericStepperCommands[] PROGMEM = "Stepper|Status|Move|Stop|HardwareTest|Speed|Accel|Microsteps|Current|HoldCurrent|Mode|Enable|Reset|Address";
+void CmndStepperRsense(void);
+void CmndStepperReverse(void);
+void CmndStepperCurrentLimit(void);
+const char kGenericStepperCommands[] PROGMEM = "Stepper|Status|Move|Stop|HardwareTest|Speed|Accel|Microsteps|Current|HoldCurrent|Mode|Enable|Reset|Address|Rsense|Reverse|CurrentLimit";
 #else
 const char kGenericStepperCommands[] PROGMEM = "Stepper|Status|Move|Stop";
 #endif
 void (* const GenericStepperCommands[])(void) PROGMEM = {
   &CmndStepperStatus, &CmndStepperMove, &CmndStepperStop
-#ifdef USE_TMOTOR_BACKEND
+#ifdef USE_TMC2209
   , &CmndStepperHardwareTest, &CmndStepperSpeed, &CmndStepperAccel,
   &CmndStepperMicrosteps, &CmndStepperCurrent, &CmndStepperHoldCurrent,
-  &CmndStepperMode, &CmndStepperEnable, &CmndStepperReset, &CmndStepperAddress
+  &CmndStepperMode, &CmndStepperEnable, &CmndStepperReset, &CmndStepperAddress, &CmndStepperRsense, &CmndStepperReverse, &CmndStepperCurrentLimit
 #endif
 };
 
 void CmndStepperStatus(void) {
-#ifdef USE_TMOTOR_BACKEND
-  const auto& s=TmotorRuntime.settings();
-  const auto p=tmotor::motionCurrent(s);
-  char position[24]; snprintf(position,sizeof(position),"%lld",(long long)TmotorRuntime.position());
-  Response_P(PSTR("{\"Stepper\":{\"State\":\"%s\",\"Error\":\"%s\",\"HardwareBackend\":true,"
-      "\"HardwareLocked\":false,\"Enabled\":%s,\"Busy\":%s,\"Position\":%s,\"PositionValid\":%s,"
-      "\"AbsolutePosition\":false,\"Unit\":\"Microsteps\",\"RequestedMove\":%d,"
-      "\"Address\":%u,\"Mode\":\"%s\",\"Microsteps\":%u,\"Speed\":%u,\"Accel\":%u,"
-      "\"Current\":%u,\"HoldCurrent\":%u,\"NominalRun_uA\":%u,\"NominalHold_uA\":%u,"
-      "\"Sense_uOhm\":%u,\"CurrentProvisional\":true,\"IRUN\":%u,\"IHOLD\":%u,"
-      "\"SpeedUnit\":\"Microsteps/s\",\"AccelUnit\":\"Microsteps/s^2\",\"MaxMoveMicrosteps\":%u,\"MaxDuration_s\":120,\"HoldAfterMove\":false}}"),
-      TmotorRuntime.state(),TmotorRuntime.error(),TmotorRuntime.enabled()?"true":"false",
-      TmotorRuntime.busy()?"true":"false",position,TmotorRuntime.positionValid()?"true":"false",
-      TmotorRuntime.requested(),s.address,s.spread?"SpreadCycle":"StealthChop",s.microsteps,
-      s.speed,s.accel,s.run,s.hold,unsigned(p.run_ma*1000),unsigned(p.hold_ma*1000),
-      unsigned(TMOTOR_R_SENSE_OHM*1000000+0.5),p.irun,p.ihold,tmotor::MaxJobPulses);
+#ifdef USE_TMC2209
+  char json[1536]; TmotorStatusJson(json,sizeof(json));
+  Response_P(PSTR("{\"Stepper\":%s}"),json);
 #else
   Response_P(PSTR("{\"Stepper\":{\"State\":\"%s\",\"Error\":\"%s\","
       "\"Busy\":%s,\"PositionReferenced\":%s,\"Unit\":\"STEP_pulses\","
@@ -67,7 +61,7 @@ void CmndStepperStatus(void) {
       generic_stepper::errorName(GenericStepper.fault()),
       GenericStepper.busy() ? "true" : "false",
       GenericStepper.positionKnown() ? "true" : "false",
-#ifdef USE_TMOTOR_BACKEND
+#ifdef USE_TMC2209
       "true"
 #else
       "false"
@@ -77,12 +71,14 @@ void CmndStepperStatus(void) {
 }
 
 void CmndStepperMove(void) {
-#ifdef USE_TMOTOR_BACKEND
+#ifdef USE_TMC2209
   int32_t pulses;
-  const char* error=generic_stepper::parsePulses(XdrvMailbox.data,XdrvMailbox.data_len,pulses)
-      ? TmotorRuntime.move(pulses) : "InvalidMoveInteger";
-  Response_P(PSTR("{\"StepperMove\":{\"Accepted\":%s,\"Error\":\"%s\"}}"),
-      !strcmp(error,"None")?"true":"false",error);
+  const uint32_t previous=TmotorRuntime.moveId();
+  const char* error=!generic_stepper::parsePulses(XdrvMailbox.data,XdrvMailbox.data_len,pulses) ? "InvalidMoveInteger" :
+      TmotorInhibited() ? "SystemStopping" : !TmotorPinsFree() ? "PinsMissingOrInvalid" : TmotorRuntime.move(pulses);
+  char id[32]; TmotorId(TmotorRuntime.moveId()!=previous ? TmotorRuntime.moveId() : 0,id,sizeof(id));
+  Response_P(PSTR("{\"StepperMove\":{\"Accepted\":%s,\"MoveId\":\"%s\",\"Error\":\"%s\"}}"),
+      !strcmp(error,"None")?"true":"false",id,error);
 #else
   int32_t pulses;
   // Motion dispatch remains unavailable until the transport/job-ID protocol
@@ -97,19 +93,14 @@ void CmndStepperMove(void) {
 
 void CmndStepperStop(void) {
   Response_P(PSTR("{\"StepperStop\":{\"Error\":\"%s\"}}"),
-#ifdef USE_TMOTOR_BACKEND
+#ifdef USE_TMC2209
       TmotorRuntime.stop());
 #else
       generic_stepper::errorName(GenericStepper.stop()));
 #endif
 }
 
-#ifdef USE_TMOTOR_BACKEND
-bool TmotorPinsFree() {
-  const uint8_t pins[] = {TMOTOR_ENABLE, TMOTOR_STEP, TMOTOR_DIR, TMOTOR_UART_RX, TMOTOR_UART_TX};
-  for(uint8_t pin:pins) if(GetPin(pin)!=GPIO_NONE) return false;
-  return true;
-}
+#ifdef USE_TMC2209
 void TmotorResult(const char* command,const char* error) {
   Response_P(PSTR("{\"%s\":{\"Error\":\"%s\"}}"),command,error);
 }
@@ -117,60 +108,48 @@ bool TmotorNumber(int32_t& value) {
   if(XdrvMailbox.data && XdrvMailbox.data_len==1 && XdrvMailbox.data[0]=='0') { value=0; return true; }
   return generic_stepper::parsePulses(XdrvMailbox.data,XdrvMailbox.data_len,value);
 }
-void TmotorSetting(const char* command,unsigned field) {
+void TmotorSetting(const char* key) {
   if(!XdrvMailbox.data_len) { CmndStepperStatus(); return; }
-  int32_t value;
-  if(!TmotorNumber(value) || value<0) { TmotorResult(command,"InvalidUnsignedInteger"); return; }
-  auto s=TmotorRuntime.settings();
-  // Validate BEFORE narrowing to uint16/uint8.
-  if(field==0) s.speed=value;
-  if(field==1) s.accel=value;
-  if(field==2) { if(value>256) { TmotorResult(command,"MicrostepsPowerOfTwo_1_256"); return; } s.microsteps=value; }
-  if(field==3 || field==4) {
-    if(value>1000) { TmotorResult(command,"CurrentRange_29_1000"); return; }
-    if(field==3) s.run=value; else s.hold=value;
-  }
-  if(field==5) { if(value>3) { TmotorResult(command,"AddressRange_0_3"); return; } s.address=value; }
-  TmotorResult(command,TmotorRuntime.configure(s));
+  auto settings=TmotorRuntime.settings();
+  const char* error=tmotor::setSetting(settings,key,XdrvMailbox.data);
+  if(!strcmp(error,"None")) error=TmotorApplySettings(settings);
+  char command[32]; snprintf(command,sizeof(command),"Stepper%s",key);
+  TmotorResult(command,error);
 }
-void CmndStepperSpeed() { TmotorSetting("StepperSpeed",0); }
-void CmndStepperAccel() { TmotorSetting("StepperAccel",1); }
-void CmndStepperMicrosteps() { TmotorSetting("StepperMicrosteps",2); }
-void CmndStepperCurrent() { TmotorSetting("StepperCurrent",3); }
-void CmndStepperHoldCurrent() { TmotorSetting("StepperHoldCurrent",4); }
-void CmndStepperAddress() { TmotorSetting("StepperAddress",5); }
-void CmndStepperMode() {
-  if(!XdrvMailbox.data_len) { CmndStepperStatus(); return; }
-  auto s=TmotorRuntime.settings();
-  if(XdrvMailbox.data_len==11 && !strncasecmp(XdrvMailbox.data,"SpreadCycle",11)) s.spread=true;
-  else if(XdrvMailbox.data_len==11 && !strncasecmp(XdrvMailbox.data,"StealthChop",11)) s.spread=false;
-  else { TmotorResult("StepperMode","ExpectedSpreadCycleOrStealthChop"); return; }
-  TmotorResult("StepperMode",TmotorRuntime.configure(s));
-}
+void CmndStepperSpeed() { TmotorSetting("Speed"); }
+void CmndStepperAccel() { TmotorSetting("Accel"); }
+void CmndStepperMicrosteps() { TmotorSetting("Microsteps"); }
+void CmndStepperCurrent() { TmotorSetting("Current"); }
+void CmndStepperHoldCurrent() { TmotorSetting("HoldCurrent"); }
+void CmndStepperAddress() { TmotorSetting("Address"); }
+void CmndStepperMode() { TmotorSetting("Mode"); }
+void CmndStepperRsense() { TmotorSetting("Rsense"); }
+void CmndStepperReverse() { TmotorSetting("Reverse"); }
+void CmndStepperCurrentLimit() { TmotorSetting("CurrentLimit"); }
 void CmndStepperEnable() {
   if(!XdrvMailbox.data_len) { CmndStepperStatus(); return; }
   int32_t v;
   if(!TmotorNumber(v) || (v!=0 && v!=1)) { TmotorResult("StepperEnable","Expected_0_1"); return; }
-  TmotorResult("StepperEnable",v ? (TmotorPinsFree()?TmotorRuntime.enable():"PinConflict") : TmotorRuntime.stop());
+  if(v && TmotorInhibited()) { TmotorResult("StepperEnable","SystemStopping"); return; }
+  TmotorResult("StepperEnable",v ? (strcmp(TmotorStorageError,"None") ? TmotorStorageError : TmotorPinsFree()?TmotorRuntime.enable():"PinsMissingOrInvalid") : TmotorRuntime.stop());
 }
 void CmndStepperReset() {
   TmotorResult("StepperReset",XdrvMailbox.data_len ? "UnexpectedArgument" : TmotorRuntime.resetPosition());
 }
 void CmndStepperHardwareTest(void) {
+  if(TmotorInhibited()) { TmotorResult("StepperHardwareTest","SystemStopping"); return; }
   if(TmotorRuntime.enabled() || TmotorRuntime.busy()) { TmotorResult("StepperHardwareTest","DisableBeforeDiagnosis"); return; }
   const char confirmation[] = " CONFIRM_POWER_WIRING_EN";
   const bool confirmed = XdrvMailbox.data && XdrvMailbox.data_len == sizeof(confirmation) &&
       XdrvMailbox.data[0] >= '0' && XdrvMailbox.data[0] <= '3' &&
       !memcmp(XdrvMailbox.data + 1, confirmation, sizeof(confirmation) - 1);
-  bool free_pins = true;
-  const uint8_t pins[] = {TMOTOR_ENABLE, TMOTOR_STEP, TMOTOR_DIR, TMOTOR_UART_RX, TMOTOR_UART_TX};
-  for (uint8_t pin : pins) if (GetPin(pin) != GPIO_NONE) free_pins = false;
+  const bool free_pins=TmotorPinsFree();
   if (!confirmed || !free_pins) {
     Response_P(PSTR("{\"StepperHardwareTest\":{\"Error\":\"%s\",\"HardwareLocked\":true}}"),
-        confirmed ? "PinConflict" : "ExplicitConfirmationRequired");
+        confirmed ? "PinsMissingOrInvalid" : "ExplicitConfirmationRequired");
     return;
   }
-  const tmotor::Diagnostic d = TmotorHardware.diagnose(XdrvMailbox.data[0] - '0', true);
+  const tmotor::Diagnostic d = TmotorHardware.diagnose(XdrvMailbox.data[0] - '0', true,TmotorRuntime.settings());
   Response_P(PSTR("{\"StepperHardwareTest\":{\"Error\":\"%s\",\"HardwareLocked\":true,"
       "\"Address\":%u,\"UartPort\":%d,\"Communication\":%s,\"RegistersVerified\":%s,\"IFCNT\":%u,"
       "\"GCONF\":%u,\"CHOPCONF\":%u,\"IOIN\":%u,\"DRV_STATUS\":%u,\"PWM_SCALE\":%u,"
@@ -195,20 +174,49 @@ bool Xdrv125(uint32_t function) {
   switch (function) {
     case FUNC_COMMAND: return DecodeCommand(kGenericStepperCommands, GenericStepperCommands);
     case FUNC_ACTIVE: return true;
-#ifdef USE_TMOTOR_BACKEND
+#ifdef USE_TMC2209
     case FUNC_PRE_INIT:
+      TmotorInShutdownHook=TmotorInterruptsPaused=TmotorRestarting=false;
+      snprintf(TmotorBootId,sizeof(TmotorBootId),"%08x%08x",esp_random(),esp_random());
+      TmotorLoadSettings();
       if(TmotorPinsFree()) TmotorRuntime.bootDisable();
       break;
     case FUNC_LOOP:
     case FUNC_SLEEP_LOOP:
       if(TmotorRuntime.enabled() && !TmotorPinsFree()) TmotorRuntime.externalFault("PinConflict");
       TmotorRuntime.poll();
+      TmotorPublishEvent();
       break;
+    case FUNC_JSON_APPEND: {
+      char json[1536]; TmotorStatusJson(json,sizeof(json));
+      ResponseAppend_P(PSTR(",\"Stepper\":%s"),json);
+      break;
+    }
+    case FUNC_RESET_SETTINGS:
+      TmotorRuntime.stop();
+      TmotorApplySettings(tmotor::MotionSettings{});
+      break;
+#ifdef USE_WEBSERVER
+    case FUNC_WEB_ADD_BUTTON:
+      WSContentSend_P(HTTP_FORM_BUTTON,PSTR("tmc2209"),PSTR("Configure TMC2209"));
+      break;
+    case FUNC_WEB_ADD_HANDLER:
+      WebServer_on(PSTR("/tmc2209"),HandleTmc2209);
+      break;
+#endif
     case FUNC_SAVE_SETTINGS:
     case FUNC_SAVE_BEFORE_RESTART:
     case FUNC_INTERRUPT_STOP:
     case FUNC_ABOUT_TO_RESTART:
+      TmotorInShutdownHook=true;
+      if(function==FUNC_INTERRUPT_STOP) TmotorInterruptsPaused=true;
+      if(function==FUNC_ABOUT_TO_RESTART) TmotorRestarting=true;
       if(TmotorRuntime.enabled() || TmotorRuntime.busy()) TmotorRuntime.stop();
+      TmotorPublishEvent();
+      TmotorInShutdownHook=false;
+      break;
+    case FUNC_INTERRUPT_START:
+      TmotorInterruptsPaused=false;
       break;
 #endif
   }

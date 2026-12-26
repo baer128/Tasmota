@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "tmotor_hardware.h"
 #include "tmotor_policy.h"
 #include <cassert>
 #include <cstdio>

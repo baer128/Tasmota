@@ -3,7 +3,7 @@
 #define TMOTOR_POLICY_H
 #include <cmath>
 #include <stdint.h>
-#include "tmotor_hardware.h"
+
 namespace tmotor {
 struct CurrentPlan {
   bool representable = false;

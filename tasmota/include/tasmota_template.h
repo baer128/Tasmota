@@ -245,6 +245,7 @@ enum UserSelectablePins {
 #endif
   GPIO_CC1101_CS,                       // CC1101 SPI chip select
   GPIO_SPS30_TX, GPIO_SPS30_RX,         // Sensirion SPS30 Serial interface (SHDLC)
+  GPIO_TMC2209_STEP, GPIO_TMC2209_DIR, GPIO_TMC2209_EN, GPIO_TMC2209_RX, GPIO_TMC2209_TX,
   GPIO_SENSOR_END };
 
 // Error as warning to rethink GPIO usage with max 2045
@@ -531,6 +532,7 @@ const char kSensorNames[] PROGMEM =
 #endif
   D_SENSOR_CC1101_CS "|"
   D_SENSOR_SPS30_TX "|" D_SENSOR_SPS30_RX "|"
+  "TMC2209 STEP|TMC2209 DIR|TMC2209 EN|TMC2209 RX|TMC2209 TX|"
 ;
 
 const char kSensorNamesFixed[] PROGMEM =
@@ -1216,6 +1218,13 @@ const uint16_t kGpioNiceList[] PROGMEM = {
 #ifdef USE_HRE
   AGPIO(GPIO_HRE_CLOCK),
   AGPIO(GPIO_HRE_DATA),
+#endif
+#if defined(ESP32) && defined(USE_TMC2209)
+  AGPIO(GPIO_TMC2209_STEP),
+  AGPIO(GPIO_TMC2209_DIR),
+  AGPIO(GPIO_TMC2209_EN),
+  AGPIO(GPIO_TMC2209_RX),
+  AGPIO(GPIO_TMC2209_TX),
 #endif
 #ifdef USE_A4988_STEPPER
   AGPIO(GPIO_A4988_DIR),                         // A4988 direction pin
