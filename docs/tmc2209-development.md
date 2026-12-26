@@ -168,3 +168,15 @@ The maintainer reports successful physical motion on the prior firmware. New
 save/hold changes are host-tested and release-built, not yet hardware-verified.
 See [implementation and hardware test procedure](tmc2209-save-hold.md) and
 [artifact/test evidence](tmc2209-save-hold-results.json).
+
+## 2026-12-26: long-motion streaming and high-frequency development targets
+
+Source commit `8fefbe5` replaces whole-job arrays with a bounded run ring/custom
+RMT encoder and same-core planner task. PCNT counts STEP GPIO edges; starvation,
+refill deadline violation and count mismatch invalidate completion. Pulse timing
+is now 8 MHz/1 us HIGH; transaction limits follow the signed PCNT accumulator.
+Position/time arithmetic is 64 bit, status includes an exact decimal position
+string, and MicroPlyer is configurable and persistent with schema migration.
+Nine UBSan host runs and the ESP32 release build passed. 100/200 kHz have not been
+physically measured. [Architecture, limitations and test plan](tmc2209-streaming.md),
+[build and artifact evidence](tmc2209-streaming-results.json).

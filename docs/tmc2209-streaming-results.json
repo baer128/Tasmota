@@ -1,0 +1,209 @@
+{
+  "date": "2026-12-26",
+  "source_commit": "8fefbe58e325e524fb7c6ba247fc2a5bd0d2a56f",
+  "baseline_commit": "10fae526a92ef76afc4f44c506ea742e2d026873",
+  "branch": "feature/tmc2209-fish-feeder",
+  "scope": "bounded SPSC run ring, same-core planner task, custom RMT encoder, PCNT verification, refill deadlines, 64-bit timing/position, persistent interpolation",
+  "limits": {
+    "max_move_pulses": 2147450879,
+    "move_limit_reason": "signed IDF PCNT accumulator with 32768 counts overrun margin",
+    "max_configured_speed_hz": 200000,
+    "hardware_validated_max_speed_hz": null,
+    "rmt_resolution_hz": 8000000,
+    "step_high_us": 1,
+    "max_symbol_half_us": 500,
+    "hardware_symbols": 256,
+    "ring_records": 512,
+    "planner_task_stack_bytes": 4096,
+    "cpu_mhz": 160,
+    "duration_policy": "planned duration upper bound + 1 percent + 5 seconds"
+  },
+  "host_tests": {
+    "result": "PASS",
+    "runs": 9,
+    "ubsan": true,
+    "log": {
+      "path": "build_output/logs/tmc2209-stream-host.log",
+      "bytes": 1316,
+      "sha256": "c182710eb113f9ae748c168df1ff8592f50d0f893dafd3dd09f6c95fb839a504"
+    },
+    "scope": "Project planner/encoder/backend/command handlers with simulated SDK tasks, RMT, PCNT, UART, filesystem and HTTP; not a full FreeRTOS scheduler or real-time performance test",
+    "new_cases": [
+      "long-double reference integration, short and maximum jobs",
+      "exact symmetric tick intervals and run boundaries",
+      "million-pulse streams at 10/50/100/200 kHz and negative direction",
+      "long job across 120 seconds and millis wrap",
+      "PCNT count mismatch never Completed",
+      "producer starvation, late refill and overlong encoder callback",
+      "abort in acceleration/cruise/deceleration",
+      "PCNT/task/RMT partial allocation and cleanup failures",
+      "all microsteps 1..256, INTPOL both modes",
+      "schema 1/2 migration, schema 3 persistence, web/status"
+    ]
+  },
+  "build": {
+    "environment": "tasmota32-tmotor-hwtest",
+    "result": "SUCCESS",
+    "compiled_objects": 2,
+    "cache_retrievals": 0,
+    "log": {
+      "path": "build_output/logs/tmc2209-stream-build.log",
+      "bytes": 10632,
+      "sha256": "47143391bba8ddbc62ce00cb99dd093d35d2451705197348e9434761c88b91ee"
+    },
+    "flash_bytes": 1434666,
+    "static_ram_bytes": 60796,
+    "warnings": [],
+    "artifacts": [
+      {
+        "path": "build_output/firmware/tasmota32-tmotor-hwtest.bin",
+        "bytes": 1435232,
+        "sha256": "51d08617d3f01c945bff58684a6860793908624f05f33c24ef2d577aeec7a49a"
+      },
+      {
+        "path": "build_output/firmware/tasmota32-tmotor-hwtest.factory.bin",
+        "bytes": 2352736,
+        "sha256": "863f471fa14981418fc842f99ef1035bca45a07980a58f74fe63435c1c399550"
+      },
+      {
+        "path": ".pio/build/tasmota32-tmotor-hwtest/firmware.elf",
+        "bytes": 10987764,
+        "sha256": "ccacd3de2b4c767e2efbfd3977310e60933097a7cef4ab640d9b45867133ae44"
+      }
+    ],
+    "app_partition_bytes": 2949120,
+    "app_partition_free_bytes": 1513888,
+    "heap_note": "bounded ring metadata and 4096-byte task stack plus RTOS/SDK overhead allocated at runtime; no physical peak measurement"
+  },
+  "iram_symbols": {
+    "StreamEncoder::encode(": [
+      "40080ff4 l     F .iram0.text\t00000278 tmotor::StreamEncoder::encode(rmt_encoder_t*, rmt_channel_t*, void const*, unsigned int, rmt_encode_state_t*)"
+    ],
+    "StreamEncoder::reset(": [
+      "400896b8 l     F .iram0.text\t0000000e tmotor::StreamEncoder::reset(rmt_encoder_t*)"
+    ],
+    "HardwareBackend::txDone(": [
+      "400896c8 l     F .iram0.text\t00000012 tmotor::HardwareBackend::txDone(rmt_channel_t*, rmt_tx_done_event_data_t const*, void*)"
+    ],
+    "rmt_encode_copy": [
+      "40085064 l     F .iram0.text\t000000e4 rmt_encode_copy"
+    ],
+    "esp_timer_get_time": [
+      "40084094 g     F .iram0.text\t00000011 esp_timer_get_time"
+    ]
+  },
+  "image_checks": {
+    "app": "PASS: ESP32/DIO/4MB, checksum, appended SHA256",
+    "bootloader": "PASS: ESP32/DIO/4MB, checksum, appended SHA256",
+    "factory_embedded_payloads": "PASS"
+  },
+  "protected_files_unchanged_sha256": {
+    "partitions/esp32_partition_app2880k_fs320k.csv": "87247d833603f6670e4c42e833e23ff89b5d2f8c3d3c04ea0ad41f398e0f970c",
+    "boards/esp32.json": "877ae21b40507c6704266f0389aa0624beeb11c4bae6215c9169af6fa8d6839d",
+    "variants/tasmota/tasmota32-safeboot.bin": "22c7984df5a56ce961ecab3050165994bfe2e21122967b28f0a2b7c8a48b4e66",
+    "include/tmotor_display.h": "edc42026cace43f94eee583b6b4e1a65b6a680cd2a39483bbdf090adb97e4755",
+    "include/tmotor_hardware.h": "7a319f91d3ea3f8deb7ea440f1f263f9a82cc4b6ffc54c37311736c9d4563603",
+    "tasmota/user_config_override.h": "0760c2568384e3db8196afa2b1ad8ed4bfe7d9fe71470c3e0aad618320b8d159",
+    "tasmota/include/tasmota_version.h": "c1c38c1382e3fa7df8f79f48b263c32f42d5101c6e56ef371be602573e609bef"
+  },
+  "embedded": {
+    ".pio/build/tasmota32-tmotor-hwtest/bootloader.bin": {
+      "path": ".pio/build/tasmota32-tmotor-hwtest/bootloader.bin",
+      "bytes": 16608,
+      "sha256": "2de0a4b17d963b9a1a10aedd928e02549629043f4569efb240d6fd5b09e50c20",
+      "offset": 4096
+    },
+    ".pio/build/tasmota32-tmotor-hwtest/partitions.bin": {
+      "path": ".pio/build/tasmota32-tmotor-hwtest/partitions.bin",
+      "bytes": 3072,
+      "sha256": "df5164adef86e2e25528e7ff467f688838d319dd4515ba1a2ba41a9d35a4b73f",
+      "offset": 32768
+    },
+    "variants/tasmota/tasmota32-safeboot.bin": {
+      "path": "variants/tasmota/tasmota32-safeboot.bin",
+      "bytes": 798976,
+      "sha256": "22c7984df5a56ce961ecab3050165994bfe2e21122967b28f0a2b7c8a48b4e66",
+      "offset": 65536
+    },
+    "build_output/firmware/tasmota32-tmotor-hwtest.bin": {
+      "path": "build_output/firmware/tasmota32-tmotor-hwtest.bin",
+      "bytes": 1435232,
+      "sha256": "51d08617d3f01c945bff58684a6860793908624f05f33c24ef2d577aeec7a49a",
+      "offset": 917504
+    }
+  },
+  "partitions": [
+    {
+      "name": "nvs",
+      "type": 1,
+      "subtype": 2,
+      "offset": 36864,
+      "size": 20480
+    },
+    {
+      "name": "otadata",
+      "type": 1,
+      "subtype": 0,
+      "offset": 57344,
+      "size": 8192
+    },
+    {
+      "name": "safeboot",
+      "type": 0,
+      "subtype": 0,
+      "offset": 65536,
+      "size": 851968
+    },
+    {
+      "name": "app0",
+      "type": 0,
+      "subtype": 16,
+      "offset": 917504,
+      "size": 2949120
+    },
+    {
+      "name": "spiffs",
+      "type": 1,
+      "subtype": 130,
+      "offset": 3866624,
+      "size": 327680
+    }
+  ],
+  "tested_sources_sha256": {
+    "include/generic_stepper.h": "3820ea85af07638174df8390eaa2c5ee3a52b5f4ed2b500d7ebbd89db28b6de9",
+    "include/tmc2209_settings.h": "514705e407140b7e803a044309dd59ed39157e0aa9b803ff532d48e2ba5930f1",
+    "include/tmc2209_tasmota.h": "8c4533bd0e486e71206d267768731a7e24adbb46d8f4ceee277427f56784d1da",
+    "include/tmc2209_web.h": "b09a81a42bace0192a561ef761657a29332dd793b4a0d5d8f9e5bd071386cfcd",
+    "include/tmotor_backend.h": "f46f3e2a5e3d1ab5da4dce77f5b0c3bd9a82d23bffdaeed0537747d19cfc8d4f",
+    "include/tmotor_motion.h": "bb1a99743c7bced9430e5fcc14521ee42231c196fa3950c386d32dbe310a7dff",
+    "include/tmotor_runtime.h": "c0eee7e73069fc998c2993266a0b5454325b99c8c0faf5990c37ed9cb7223b5f",
+    "include/tmotor_stream.h": "92df7e046e2a4c63ddc8cf8e8dc28f81ef43a894d28e8cda1af6f0f793858631",
+    "tasmota/generic_stepper.cpp": "f4603c8593e4e91fc348f47b20f3e6ae1e81a4fce19e2024207a99fd4d0f15df",
+    "tasmota/tasmota_xdrv_driver/xdrv_125_generic_stepper.ino": "a33c6085af602e48cbd75af7917bcf8e59ea2ab53988db5109765f48f95b48c6",
+    "tasmota/tmotor_backend.cpp": "ca1d701c627255ecd3a511fef0d4de9ce149d87593b1eff2bd33c2a5f162306e",
+    "tests/stepper/fakes/driver/pulse_cnt.h": "9aab45401820441fc8f44daddcada38e70a97928bdb0abea1a46cdcc6a797f44",
+    "tests/stepper/fakes/esp_timer.h": "8a59da8394c67591a2e99ab673339a4c7870b0fb2f2f7ef34afd554709506658",
+    "tests/stepper/fakes/freertos/FreeRTOS.h": "9aab45401820441fc8f44daddcada38e70a97928bdb0abea1a46cdcc6a797f44",
+    "tests/stepper/fakes/freertos/task.h": "9aab45401820441fc8f44daddcada38e70a97928bdb0abea1a46cdcc6a797f44",
+    "tests/stepper/fakes/sdk.h": "04a146dfa240ff8e6d2dd2cc24aae818593af6be10c8bc61029eed3fb712fe7e",
+    "tests/stepper/test_controller.cpp": "f07fa28faf8146bc5f7c273cee9d8b0f2a7b44d2f9908ea0da3a54d84109ce01",
+    "tests/stepper/test_motion.cpp": "09ebe0d559a9998c5abe5a71dd63b1c997815093519b41e57228371f939e4800",
+    "tests/stepper/test_streaming.cpp": "4088810472b425d3ab296b7ac4a5e8fcaa997f6e68e5857af00ce0bf2a3b371c",
+    "tests/stepper/test_universal.cpp": "3d200f1e2f0b39d6f941356f04e8e3c880418850fd63cb80b4d73d8d5125799e",
+    "tools/test-stepper.sh": "91a14cb9cc002f9e01cbfb9f122387c7bce9ce07d526999ab61fedfc4aeb8978"
+  },
+  "hardware": {
+    "agent_access": false,
+    "flashed": false,
+    "pushed": false,
+    "new_features_tested_on_device": false
+  },
+  "limitations": [
+    "100/200 kHz not physically measured or guaranteed",
+    "SDK RMT/PCNT not fully cache-safe; independent filesystem writes can abort a job",
+    "PCNT GPIO edges are not rotor feedback or external timing proof",
+    "requires free PCNT and sufficient RMT blocks; ESP32-C3 has no verified streaming backend",
+    "no 64-bit move count beyond the checked PCNT transaction range",
+    "initial bounded prefill and SDK stop have finite execution time; not a hard real-time safety controller"
+  ]
+}

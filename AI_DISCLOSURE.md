@@ -135,3 +135,12 @@ ramp and asynchronous motion tests on the prior firmware with a 17HE19-2004S;
 no pulse timing correction was needed. The new save/hold behavior and physical
 hold-current transition have not yet been tested on hardware. No agent hardware
 access, flashing, push or publication. See `docs/tmc2209-save-hold.md`.
+
+The subsequent high-frequency/long-motion task replaces whole-job RMT arrays
+with a bounded planner/encoder stream and adds independent PCNT edge counting,
+refill deadline checks, per-job 64-bit timing, exact position strings and
+persistent MicroPlyer control. AI-assisted validation includes simulated SDK
+faults, million-pulse host cases, resource cleanup and ELF IRAM inspection.
+100/200 kHz are development targets, not measured hardware performance. No
+agent hardware tests, flashing, remote writes or publication were performed.
+See `docs/tmc2209-streaming.md` for limits and the separate hardware test plan.
