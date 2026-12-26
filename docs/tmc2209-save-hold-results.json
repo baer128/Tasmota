@@ -1,0 +1,175 @@
+{
+  "date": "2026-12-26",
+  "source_commit": "3507d4cddf2b61c419e9d0069c916effd487d4fc",
+  "baseline_commit": "cf6be114e10178fb9b551aab54526abbde960aaa",
+  "commits": [
+    "34c1579",
+    "3507d4c"
+  ],
+  "branch": "feature/tmc2209-fish-feeder",
+  "host_tests": {
+    "runs": 8,
+    "result": "PASS",
+    "ubsan": true,
+    "log": {
+      "path": "build_output/logs/tmc2209-save-hold-host.log",
+      "bytes": 1131,
+      "sha256": "124eb1c639fc697e6221f8759126e070554203df3ad55838ddcba6394a30be2f"
+    },
+    "scope": "Real project backend/controller/adapter/JSON parser with simulated SDK/UART/GPIO/RMT/filesystem/HTTP; one-second normal-save requests model SaveData 1. No physical current/edges or full Tasmota scheduler simulated.",
+    "new_cases": [
+      "normal saves defer and coalesce until completion/abort",
+      "forced saves and actual restart/interrupt stops still disable",
+      "HoldAfterMove command/query/invalid input and web setting",
+      "v1 defaults to off, v2 persistence, disabled at boot",
+      "held forward/reverse follow-up jobs without EN HIGH or UART/register reinitialization",
+      "preloaded IHOLD/IRUN/TPOWERDOWN values",
+      "reentrant follow-up jobs",
+      "hold abort, timeout, UART fault, cleanup failure, explicit disable and shutdown"
+    ]
+  },
+  "build": {
+    "environment": "tasmota32-tmotor-hwtest",
+    "result": "SUCCESS",
+    "cleaned_environment": true,
+    "compiled_objects": 3,
+    "cache_retrievals": 1791,
+    "log": {
+      "path": "build_output/logs/tmc2209-save-hold-build.log",
+      "bytes": 189948,
+      "sha256": "465cc7bd61747b43fb1a1cd082f24049a2e9f894afd723652510a1c962454738"
+    },
+    "flash_bytes": 1427382,
+    "static_ram_bytes": 60724,
+    "warnings": [],
+    "artifacts": [
+      {
+        "path": "build_output/firmware/tasmota32-tmotor-hwtest.bin",
+        "bytes": 1427952,
+        "sha256": "fb003ff08149dbd5f2121ba3bf783f8668faae5c64ea0748e7e1f7c55a85ab2e"
+      },
+      {
+        "path": "build_output/firmware/tasmota32-tmotor-hwtest.factory.bin",
+        "bytes": 2345456,
+        "sha256": "a63eee95d55dd398e953b92c1619ae66768db5db5403a4c274e4ff40e86b550f"
+      },
+      {
+        "path": ".pio/build/tasmota32-tmotor-hwtest/firmware.elf",
+        "bytes": 10944352,
+        "sha256": "83e1065bfdc9db82a5287f5185a230129001271b8c8c47eb5e96451c00289b9c"
+      }
+    ],
+    "app_partition_bytes": 2949120,
+    "app_partition_free_bytes": 1521168
+  },
+  "image_checks": {
+    "app": "PASS: ESP32/DIO/4MB, segment checksum and appended SHA256",
+    "bootloader": "PASS: ESP32/DIO/4MB, segment checksum and appended SHA256",
+    "factory_embedded_payloads": "PASS"
+  },
+  "protected_files_unchanged_sha256": {
+    "partitions/esp32_partition_app2880k_fs320k.csv": "87247d833603f6670e4c42e833e23ff89b5d2f8c3d3c04ea0ad41f398e0f970c",
+    "boards/esp32.json": "877ae21b40507c6704266f0389aa0624beeb11c4bae6215c9169af6fa8d6839d",
+    "variants/tasmota/tasmota32-safeboot.bin": "22c7984df5a56ce961ecab3050165994bfe2e21122967b28f0a2b7c8a48b4e66",
+    "include/tmotor_display.h": "edc42026cace43f94eee583b6b4e1a65b6a680cd2a39483bbdf090adb97e4755",
+    "include/tmotor_hardware.h": "7a319f91d3ea3f8deb7ea440f1f263f9a82cc4b6ffc54c37311736c9d4563603",
+    "tasmota/user_config_override.h": "0760c2568384e3db8196afa2b1ad8ed4bfe7d9fe71470c3e0aad618320b8d159",
+    "tasmota/include/tasmota_version.h": "c1c38c1382e3fa7df8f79f48b263c32f42d5101c6e56ef371be602573e609bef"
+  },
+  "embedded": {
+    ".pio/build/tasmota32-tmotor-hwtest/bootloader.bin": {
+      "path": ".pio/build/tasmota32-tmotor-hwtest/bootloader.bin",
+      "bytes": 16608,
+      "sha256": "2de0a4b17d963b9a1a10aedd928e02549629043f4569efb240d6fd5b09e50c20",
+      "offset": 4096
+    },
+    ".pio/build/tasmota32-tmotor-hwtest/partitions.bin": {
+      "path": ".pio/build/tasmota32-tmotor-hwtest/partitions.bin",
+      "bytes": 3072,
+      "sha256": "df5164adef86e2e25528e7ff467f688838d319dd4515ba1a2ba41a9d35a4b73f",
+      "offset": 32768
+    },
+    "variants/tasmota/tasmota32-safeboot.bin": {
+      "path": "variants/tasmota/tasmota32-safeboot.bin",
+      "bytes": 798976,
+      "sha256": "22c7984df5a56ce961ecab3050165994bfe2e21122967b28f0a2b7c8a48b4e66",
+      "offset": 65536
+    },
+    "build_output/firmware/tasmota32-tmotor-hwtest.bin": {
+      "path": "build_output/firmware/tasmota32-tmotor-hwtest.bin",
+      "bytes": 1427952,
+      "sha256": "fb003ff08149dbd5f2121ba3bf783f8668faae5c64ea0748e7e1f7c55a85ab2e",
+      "offset": 917504
+    }
+  },
+  "partitions": [
+    {
+      "name": "nvs",
+      "type": 1,
+      "subtype": 2,
+      "offset": 36864,
+      "size": 20480
+    },
+    {
+      "name": "otadata",
+      "type": 1,
+      "subtype": 0,
+      "offset": 57344,
+      "size": 8192
+    },
+    {
+      "name": "safeboot",
+      "type": 0,
+      "subtype": 0,
+      "offset": 65536,
+      "size": 851968
+    },
+    {
+      "name": "app0",
+      "type": 0,
+      "subtype": 16,
+      "offset": 917504,
+      "size": 2949120
+    },
+    {
+      "name": "spiffs",
+      "type": 1,
+      "subtype": 130,
+      "offset": 3866624,
+      "size": 327680
+    }
+  ],
+  "step_pulse_generator_and_ramp_unchanged": "PASS, exact source comparison against cf6be11",
+  "tested_sources_sha256": {
+    "include/generic_stepper.h": "35d8e5f27c052450247924ef40e3390de3da9d1bed86ed4144a7e8ec1397c1e1",
+    "include/tmc2209_settings.h": "c384f698b08531aa5b1f972094f466fde4ede633b1726e4211700b383370ec78",
+    "include/tmc2209_tasmota.h": "a73fa07362f0ecce2b2629cc42c39452fe6fedb73ee5bad9ab982e2d1e331b1f",
+    "include/tmc2209_web.h": "6100769c9cdc7d5015f8c47115676737f591824c9bd7324674272bea3bd308e5",
+    "include/tmotor_backend.h": "a3a9c638062033d9f3ff52dd2da6cfeecd78688467b7c8c95bd1cee21b3f94e5",
+    "include/tmotor_motion.h": "110b72e6603e5c54dcb35048ca213dba91d8ddc3b1412a00303d265f7d8387be",
+    "include/tmotor_runtime.h": "1e86b6d4d287fcf1efb032f3d9f0fbc9e14f205ef1e5dc97646bacc9b9330294",
+    "tasmota/generic_stepper.cpp": "4a5041fb718fc8cc5eec71355c7b6b81084a85f8b04f3736426820793b112b66",
+    "tasmota/tasmota_support/settings.ino": "98ea61f519625dcc09bd85d0d0375e178c773e0405c8cea34447eadb40e60745",
+    "tasmota/tasmota_xdrv_driver/xdrv_125_generic_stepper.ino": "252419cd64836745e6c7cba8692760cd6a841a4e235a9e89fec9682fc350943d",
+    "tasmota/tmotor_backend.cpp": "ef7100388a8d00881c59c503a60c70b97f8a4252900147bfd1978fb1a429c526",
+    "tests/stepper/fakes/sdk.h": "3eefd8898c6aeceb9877240bb4474ebe714238b9821e21591e9b01425d358d3f",
+    "tests/stepper/test_backend.cpp": "09daa30daaf98be1603a26595ce0e46e3144e5414fdb67bb3437ce2e16017d03",
+    "tests/stepper/test_controller.cpp": "0598542996f45f59c7e9dbeb5f82ba852481578a367d63f76ca45c188f5c7f35",
+    "tests/stepper/test_motion.cpp": "fdc362a36be594c78a9e007f91704f738f3cb06ce1d914d85bbcc9c21c4e80ba",
+    "tests/stepper/test_universal.cpp": "25e20695408fe5b00f2cccec9fc8e46ce8733c94bb64bc9578ae9329288e717f"
+  },
+  "hardware": {
+    "prior_motion_test": "user-reported successful with 17HE19-2004S; low speeds explained apparent STEP issue",
+    "new_save_hold_features_tested_on_device": false,
+    "agent_hardware_access": false,
+    "flashed": false,
+    "pushed": false
+  },
+  "remaining": [
+    "physical SaveData 1 motion continuity",
+    "physical IHOLD transition and temperature/load holding",
+    "hold/reverse/follow-up, stop and reboot on board",
+    "browser and real filesystem/power-loss tests",
+    "other flash-write paths are not globally intercepted"
+  ]
+}

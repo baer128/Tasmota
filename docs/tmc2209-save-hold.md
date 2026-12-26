@@ -116,3 +116,40 @@ Persistenz prüfen: deaktivieren, gespeichertes HoldAfterMove=1 belassen und
 explizit `Restart 1`. Nach Boot müssen HoldAfterMove=true und Enabled=false
 erscheinen; keine Bewegung. Auch die Auswahl in der Webkonfiguration prüfen.
 Zum sicheren Abschluss immer `StepperEnable 0`.
+
+## Lokale Validierung und Artefakte
+
+Implementierung: `34c1579` (Speichern verschieben), `3507d4c` (HoldAfterMove).
+Firmware-Quellstand: `3507d4c`; nachfolgende Dokumentationscommits ändern keine
+Firmwarequellen. Alle acht Host-Testläufe mit UBSan bestanden. Auch der
+Zwischenbuild für die Speicher-Korrektur war erfolgreich.
+
+Finaler PlatformIO-Release-Build `tasmota32-tmotor-hwtest`: SUCCESS, keine
+Compilerwarnungen im Protokoll. Das Environment wurde vorher bereinigt; der
+inhaltlich validierte Build-Cache wurde weiter benutzt (3 Compiling-Einträge,
+1791 Cache-Abrufe). Vollständiger Link und Erzeugung der Firmwareartefakte.
+
+| Messwert | Ergebnis |
+| --- | ---: |
+| Verlinkter Flash-Code | 1.427.382 Byte |
+| Statischer RAM | 60.724 Byte |
+| OTA-Dateigröße | 1.427.952 Byte |
+| App-Partition | 2.949.120 Byte |
+| Rest in App-Partition | 1.521.168 Byte |
+| Factory-Dateigröße | 2.345.456 Byte |
+
+OTA-SHA256:
+`fb003ff08149dbd5f2121ba3bf783f8668faae5c64ea0748e7e1f7c55a85ab2e`.
+Factory-SHA256:
+`a63eee95d55dd398e953b92c1619ae66768db5db5403a4c274e4ff40e86b550f`.
+
+Offline geprüft: ESP32/DIO/4-MB-Imageheader, Segment-Prüfsumme, eingebetteter
+SHA256, Factory-App an Offset 0xE0000, Bootloader/Boot-App/Safeboot/Partitionen.
+Partitionierung, Safeboot und OLED-Konfiguration sind unverändert. STEP-Generator
+und Rampenfunktionen wurden zusätzlich exakt gegen `cf6be11` verglichen:
+unverändert. RAM ist der Linkerwert, kein gemessener Laufzeit-/Heapverbrauch.
+
+Protokolle: `build_output/logs/tmc2209-save-hold-host.log`,
+`tmc2209-save-hold-clean.log`, `tmc2209-save-hold-build.log` im selben Verzeichnis.
+Prüfsummen, Dateiliste, Testumfang und Grenzen:
+[maschinenlesbare Ergebnisse](tmc2209-save-hold-results.json).

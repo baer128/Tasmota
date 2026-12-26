@@ -157,3 +157,14 @@ Its SHA-256 is:
 ```text
 f2644f8021fc134545a446d33c459e33eeabad458b43e06720dca86d232ad3e4
 ```
+
+## 2026-12-26: SettingsSave and persistent hold policy
+
+Follow-up commits `34c1579` and `3507d4c` supersede the earlier always-disable
+completion and save-hook abort policies. Normal SettingsSave calls are deferred
+during motion; real restart/interrupt stops remain safe. HoldAfterMove is opt-in,
+persisted and exposed in the console/web form, never enabling the motor at boot.
+The maintainer reports successful physical motion on the prior firmware. New
+save/hold changes are host-tested and release-built, not yet hardware-verified.
+See [implementation and hardware test procedure](tmc2209-save-hold.md) and
+[artifact/test evidence](tmc2209-save-hold-results.json).
