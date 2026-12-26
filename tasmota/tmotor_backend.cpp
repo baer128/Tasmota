@@ -49,6 +49,16 @@ void UartStream::flush() {
   if (port < 0 || uart_wait_tx_done(uart_port_t(port), pdMS_TO_TICKS(20)) != ESP_OK) failed = true;
 }
 
+void HardwareBackend::snapshotStream() {
+  if(!motion_ || !encoder_ || rmt_enabled_)return;
+  auto* s=reinterpret_cast<StreamEncoder*>(encoder_);
+  if(s->task || !s->plan.n)return;
+  auto& r=stream_report_;r.valid=true;r.produced=s->produced.load();r.cause=s->fault.load();
+  r.planned=s->plan.index;r.prepared=s->steps;r.queued=s->head.load()-s->tail.load();
+  r.calls=s->calls;r.yields=s->yields;r.max_encode_us=s->max_encode_us;r.max_fill_us=s->max_fill_us;r.prefill_us=s->prefill_us;
+  r.evaluations=s->plan.evaluations;r.min_queue=s->min_queue;r.copy_state=s->copy_state;r.copy_count=s->copy_count;
+}
+
 bool HardwareBackend::complete(bool hold) {
   if (!hold) return halt();
   // Only after wait_all_done: disable RMT before freeing its payload, keep
@@ -59,6 +69,7 @@ bool HardwareBackend::complete(bool hold) {
   if (rmt_disable(channel_) != ESP_OK) return false;
   rmt_enabled_ = false;
   if (!reinterpret_cast<StreamEncoder*>(encoder_)->stopProducer()) return false;
+  snapshotStream();
 #if SOC_PCNT_SUPPORTED
   if(counter_running_) {
     if(pcnt_unit_stop(counter_)!=ESP_OK) return false;
@@ -85,6 +96,7 @@ bool HardwareBackend::halt() {
     else ok = false;
   }
   if (!rmt_enabled_ && motion_ && encoder_ && !reinterpret_cast<StreamEncoder*>(encoder_)->stopProducer()) ok=false;
+  snapshotStream();
 #if SOC_PCNT_SUPPORTED
   if(counter_running_) {
     if(pcnt_unit_stop(counter_)==ESP_OK) counter_running_=false; else ok=false;
@@ -398,6 +410,7 @@ Error HardwareBackend::monitor() {
 bool HardwareBackend::start(int32_t pulses) {
   if (!motion_ || !power_ || !approved_ || !channel_ || !encoder_ || rmt_enabled_ ||
       !pulses || pulses < -int32_t(MaxJobPulses) || pulses > int32_t(MaxJobPulses)) return false;
+  stream_report_=StreamReport{};
   auto* stream=reinterpret_cast<StreamEncoder*>(encoder_);
   if(!stream->begin(pulses<0 ? -pulses : pulses,config_.speed_hz,config_.acceleration)) { halt();return false; }
   if (gpio_set_level(gpio_num_t(pins_.dir), (pulses > 0) != config_.reverse) != ESP_OK) { halt(); return false; }

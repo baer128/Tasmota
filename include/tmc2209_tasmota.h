@@ -77,6 +77,7 @@ void TmotorStatusJson(char* out,size_t size) {
   const auto& d=TmotorHardware.diagnostic(); const auto& last=TmotorRuntime.lastResult();
   char id[32],last_id[32]; TmotorId(TmotorRuntime.moveId(),id,sizeof(id)); TmotorId(last.id,last_id,sizeof(last_id));
   const bool pins=TmotorPinsFree();
+  const auto& sr=TmotorHardware.streamReport();
   snprintf(out,size,"{\"State\":\"%s\",\"Error\":\"%s\",\"StorageError\":\"%s\",\"DisableReason\":\"%s\",\"HardwareBackend\":true,"
     "\"HardwareLocked\":false,\"Initialized\":%s,\"PinsConfigured\":%s,\"Communication\":%s,\"Enabled\":%s,\"Busy\":%s,"
     "\"Position\":%lld,\"PositionExact\":\"%lld\",\"PositionValid\":%s,\"AbsolutePosition\":false,\"Unit\":\"Microsteps\",\"RequestedMove\":%d,"
@@ -85,14 +86,16 @@ void TmotorStatusJson(char* out,size_t size) {
     "\"Mode\":\"%s\",\"Microsteps\":%u,\"Speed\":%u,\"Accel\":%u,\"Current\":%u,\"HoldCurrent\":%u,\"CurrentLimit\":%u,"
     "\"NominalRun_uA\":%u,\"NominalHold_uA\":%u,\"IRUN\":%u,\"IHOLD\":%u,\"VSENSE\":%u,"
     "\"RegistersApplied\":%s,\"CurrentRegisterReadback\":\"NotSupported_WriteOnly\","
-    "\"SpeedUnit\":\"Microsteps/s\",\"AccelUnit\":\"Microsteps/s^2\",\"MaxMoveMicrosteps\":2147450879,\"MaxSpeed\":200000,\"HardwareValidatedMaxSpeed\":0,\"PulseVerification\":\"PCNT_GPIO\",\"TimeoutPolicy\":\"PlannedDurationPlusMargin\",\"LastPulseCount\":%d,\"Interpolation\":%s,\"HoldAfterMove\":%s}",
+    "\"SpeedUnit\":\"Microsteps/s\",\"AccelUnit\":\"Microsteps/s^2\",\"MaxMoveMicrosteps\":2147450879,\"MaxSpeed\":200000,\"HardwareValidatedMaxSpeed\":0,\"PulseVerification\":\"PCNT_GPIO\",\"TimeoutPolicy\":\"PlannedDurationPlusMargin\",\"LastPulseCount\":%d,\"Interpolation\":%s,\"HoldAfterMove\":%s,\"StreamDiagnostic\":{\"Valid\":%s,\"Cause\":\"%s\",\"ProducerDone\":%s,\"PlannedSteps\":%u,\"PreparedSteps\":%u,\"QueuedRuns\":%u,\"EncodeCalls\":%u,\"BufferYields\":%u,\"MaxEncode_us\":%u,\"MaxPlanBatch_us\":%u,\"Prefill_us\":%u,\"PlanEvaluations\":%u,\"MinQueuedRuns\":%u,\"CopyState\":%u,\"CopyCount\":%u}}",
     TmotorRuntime.state(),TmotorRuntime.error(),TmotorStorageError,TmotorRuntime.disableReason(),TmotorRuntime.enabled()?"true":"false",pins?"true":"false",
     TmotorRuntime.enabled()&&d.communication?"true":"false",TmotorRuntime.enabled()?"true":"false",TmotorRuntime.busy()?"true":"false",
     (long long)TmotorRuntime.position(),(long long)TmotorRuntime.position(),TmotorRuntime.positionValid()?"true":"false",TmotorRuntime.requested(),
     id,last_id,last.state,last.error,s.address,s.rsense_uohm/1000000,s.rsense_uohm%1000000,s.rsense_set?"true":"false",s.reverse?1:0,
     s.spread?"SpreadCycle":"StealthChop",s.microsteps,s.speed,s.accel,s.run,s.hold,s.current_limit,
     unsigned(p.run_ma*1000),unsigned(p.hold_ma*1000),p.irun,p.ihold,p.vsense?1:0,
-    TmotorRuntime.enabled()&&d.registers&&d.current_write_ack?"true":"false",TmotorHardware.lastPulseCount(),s.interpolate?"true":"false",s.hold_after_move?"true":"false");
+    TmotorRuntime.enabled()&&d.registers&&d.current_write_ack?"true":"false",TmotorHardware.lastPulseCount(),s.interpolate?"true":"false",s.hold_after_move?"true":"false",
+    sr.valid?"true":"false",tmotor::streamCause(sr.cause),sr.produced?"true":"false",sr.planned,sr.prepared,sr.queued,
+    sr.calls,sr.yields,sr.max_encode_us,sr.max_fill_us,sr.prefill_us,sr.evaluations,sr.min_queue,sr.copy_state,sr.copy_count);
 }
 void TmotorPublishEvent() {
   tmotor::MoveResult result;

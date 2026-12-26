@@ -86,7 +86,8 @@ struct State {
   int pulse_count=0,count_offset=0;
   unsigned encode_budget=0;
   uint64_t us=1, tick_sum=0;
-  unsigned copy_cost_us=0;
+  unsigned copy_cost_us=0,producer_pumps=8;
+  bool copy_no_progress=false;
   bool skip_producer=false, auto_encode=true;
   rmt_encoder_handle_t active_encoder=nullptr;
   unsigned gpio[40] = {};
@@ -194,6 +195,7 @@ inline void fakeComplete() {
 }
 inline size_t fakeCopyEncode(rmt_encoder_t*,void*,const void* data,size_t n,rmt_encode_state_t* state) {
   assert(n==sizeof(rmt_symbol_word_t));
+  if(fake::state.copy_no_progress){*state=RMT_ENCODING_RESET;return 0;}
   if(!fake::state.encode_budget) { *state=RMT_ENCODING_MEM_FULL;return 0; }
   const auto symbol=*static_cast<const rmt_symbol_word_t*>(data);
   fake::state.us+=fake::state.copy_cost_us;
@@ -233,7 +235,7 @@ inline void fakePump() {
 inline int64_t esp_timer_get_time() {return fake::state.us;}
 inline bool fakeEncodeChunk(unsigned budget=128) {
  auto e=fake::state.active_encoder;assert(e);
- for(unsigned i=0;i<8;++i) fakePump();
+ for(unsigned i=0;i<fake::state.producer_pumps;++i) fakePump();
  fake::state.encode_budget=budget;rmt_encode_state_t state=RMT_ENCODING_RESET;
  e->encode(e,nullptr,nullptr,0,&state);
  return state&RMT_ENCODING_COMPLETE;

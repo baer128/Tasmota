@@ -35,7 +35,7 @@ bool TfsRenameFile(const char* from,const char* to) {
 std::vector<std::string> events;
 constexpr unsigned RESULT_OR_STAT=0;
 
-char response[2048];
+char response[4096];
 void Response_P(const char* fmt,...) { va_list ap;va_start(ap,fmt);vsnprintf(response,sizeof(response),fmt,ap);va_end(ap); }
 void ResponseAppend_P(const char* fmt,...) { size_t n=strlen(response);va_list ap;va_start(ap,fmt);vsnprintf(response+n,sizeof(response)-n,fmt,ap);va_end(ap); }
 void (*event_callback)()=nullptr;

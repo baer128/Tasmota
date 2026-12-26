@@ -52,16 +52,20 @@ inline double rampTime(double x, double n, double v, double a) {
 }
 // Integrate each pulse interval directly. No subtraction of two large absolute
 // times: this retains precision near the end of multi-billion-pulse jobs.
-inline uint32_t motionTicks(uint32_t i,uint32_t n,uint32_t hz,uint32_t accel) {
-  if (!n || n > MaxJobPulses || i >= n || !hz || hz > MaxSpeed || !accel || accel > 1000000) return 0;
-  i=i<n-1-i ? i : n-1-i; // Canonical half: exactly symmetric tick rounding.
-  const double d=std::fmin(n/2.0,double(hz)*hz/(2.0*accel));
-  const double peak=std::sqrt(2.0*accel*d), scale=std::sqrt(2.0/accel);
+inline uint32_t intervalTicks(uint32_t i,uint32_t n,double d,double peak,double scale) {
+  i=i<n-1-i ? i : n-1-i;
   double x=i, end=double(i)+1, seconds=0;
   if(x<d) { const double y=std::fmin(end,d); seconds+=scale*(y-x)/(std::sqrt(y)+std::sqrt(x)); x=y; }
   if(x<end && x<n-d) { const double y=std::fmin(end,n-d); seconds+=(y-x)/peak; x=y; }
   if(x<end) seconds+=scale*(end-x)/(std::sqrt(n-x)+std::sqrt(n-end));
   return uint32_t(std::ceil(MotionClock*seconds));
+}
+inline uint32_t motionTicks(uint32_t i,uint32_t n,uint32_t hz,uint32_t accel) {
+  if (!n || n > MaxJobPulses || i >= n || !hz || hz > MaxSpeed || !accel || accel > 1000000) return 0;
+  i=i<n-1-i ? i : n-1-i; // Canonical half: exactly symmetric tick rounding.
+  const double d=std::fmin(n/2.0,double(hz)*hz/(2.0*accel));
+  const double peak=std::sqrt(2.0*accel*d), scale=std::sqrt(2.0/accel);
+  return intervalTicks(i,n,d,peak,scale);
 }
 inline uint64_t jobTicks(uint32_t n,uint32_t hz,uint32_t accel) {
   if(!n || n>MaxJobPulses || !hz || hz>MaxSpeed || !accel || accel>1000000) return 0;
@@ -71,19 +75,44 @@ inline uint64_t jobTicks(uint32_t n,uint32_t hz,uint32_t accel) {
 struct IntervalRun { uint32_t ticks=0, count=0; };
 class StreamPlan {
  public:
-  uint32_t n=0,hz=0,accel=0,index=0;
-  void begin(uint32_t steps,uint32_t speed,uint32_t acceleration) { n=steps;hz=speed;accel=acceleration;index=0; }
+  uint32_t n=0,hz=0,accel=0,index=0,evaluations=0;
+  void begin(uint32_t steps,uint32_t speed,uint32_t acceleration) {
+    n=steps;hz=speed;accel=acceleration;index=evaluations=0;
+    d_=std::fmin(n/2.0,double(hz)*hz/(2.0*accel));
+    peak_=std::sqrt(2.0*accel*d_);scale_=std::sqrt(2.0/accel);
+    up_=uint32_t(std::floor(d_));down_=uint32_t(std::ceil(n-d_));
+    cruise_end_=uint32_t(std::floor(n-d_));cached_index_=UINT32_MAX;
+  }
   bool next(IntervalRun& run) {
     if(index>=n) return false;
-    const double d=std::fmin(n/2.0,double(hz)*hz/(2.0*accel));
-    const uint32_t up=uint32_t(std::floor(d)), down=uint32_t(std::ceil(n-d));
-    uint32_t limit=index<up ? up : index>=down ? n : index>=d && index+1<=n-d ? uint32_t(std::floor(n-d)) : index+1;
-    run.ticks=motionTicks(index,n,hz,accel);
-    // Each phase is monotone. Find the maximal run with this tick interval.
-    uint32_t lo=index+1,hi=limit;
-    while(lo<hi) { const uint32_t mid=lo+(hi-lo)/2; if(motionTicks(mid,n,hz,accel)==run.ticks) lo=mid+1; else hi=mid; }
-    run.count=lo-index;index=lo;return true;
+    const bool cruise=index>=d_ && index+1<=n-d_;
+    const uint32_t limit=index<up_ ? up_ : index>=down_ ? n : cruise ? cruise_end_ : index+1;
+    run.ticks=at(index);
+    uint32_t end=index+1;
+    if(cruise) end=limit; // No per-step work on the plateau.
+    else if(end<limit && at(end)==run.ticks) {
+      // A one-step run is the common case during short/slow ramps. For longer
+      // runs bracket exponentially before binary search, rather than searching
+      // the entire remaining ramp for every individual step.
+      uint32_t matched=end,distance=2,probe=index+distance;
+      if(probe>limit) probe=limit;
+      while(probe<limit && at(probe)==run.ticks) {
+        matched=probe;distance=distance>(limit-index)/2 ? limit-index : distance*2;
+        probe=index+distance;
+      }
+      uint32_t lo=matched+1,hi=probe;
+      while(lo<hi) {const uint32_t mid=lo+(hi-lo)/2;if(at(mid)==run.ticks)lo=mid+1;else hi=mid;}
+      end=lo;
+    }
+    run.count=end-index;index=end;return true;
   }
+ private:
+  uint32_t at(uint32_t i) {
+    if(i!=cached_index_) {cached_ticks_=intervalTicks(i,n,d_,peak_,scale_);cached_index_=i;++evaluations;}
+    return cached_ticks_;
+  }
+  double d_=0,peak_=0,scale_=0;
+  uint32_t up_=0,down_=0,cruise_end_=0,cached_index_=UINT32_MAX,cached_ticks_=0;
 };
 }
 #endif

@@ -53,7 +53,7 @@ void (* const GenericStepperCommands[])(void) PROGMEM = {
 
 void CmndStepperStatus(void) {
 #ifdef USE_TMC2209
-  char json[1536]; TmotorStatusJson(json,sizeof(json));
+  char json[2304]; TmotorStatusJson(json,sizeof(json));
   Response_P(PSTR("{\"Stepper\":%s}"),json);
 #else
   Response_P(PSTR("{\"Stepper\":{\"State\":\"%s\",\"Error\":\"%s\","
@@ -202,7 +202,7 @@ bool Xdrv125(uint32_t function) {
       TmotorPublishEvent();
       break;
     case FUNC_JSON_APPEND: {
-      char json[1536]; TmotorStatusJson(json,sizeof(json));
+      char json[2304]; TmotorStatusJson(json,sizeof(json));
       ResponseAppend_P(PSTR(",\"Stepper\":%s"),json);
       break;
     }

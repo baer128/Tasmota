@@ -11,6 +11,7 @@
 #include "generic_stepper.h"
 #include "tmotor_policy.h"
 #include "tmotor_motion.h"
+#include "tmotor_stream_report.h"
 #include "tmc2209_pins.h"
 namespace tmotor {
 struct Diagnostic {
@@ -45,6 +46,7 @@ class HardwareBackend : public generic_stepper::Backend {
   // Construction is IO-free. Every diagnostic needs a fresh explicit approval.
   Diagnostic diagnose(uint8_t address, bool physical_checks_confirmed, const MotionSettings& settings);
   bool setPins(const Pins& pins);
+  const StreamReport& streamReport() const { return stream_report_; }
   int lastPulseCount() const { return measured_pulses_; } // -1 until a completed count read.
   const Pins& pins() const { return pins_; }
   const Diagnostic& diagnostic() const { return diagnostic_; }
@@ -61,6 +63,8 @@ class HardwareBackend : public generic_stepper::Backend {
   generic_stepper::Error powerOn();
   generic_stepper::Error monitor(); // One bounded UART register per invocation.
  private:
+  void snapshotStream();
+  StreamReport stream_report_;
   bool readRegister(uint8_t reg, uint32_t& value);
   bool checkedWrite(uint8_t reg, uint32_t value, bool readable);
   bool approved_ = false, en_owned_ = false, uart_owned_ = false, uart_pins_ = false;

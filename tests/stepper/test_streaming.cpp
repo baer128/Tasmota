@@ -9,6 +9,49 @@ void checkFreed() {
   assert(!fake::state.channel && !fake::state.encoder && !fake::state.installed[2]);
 }
 int main() {
+  // User's exact failing configuration, including held completion and follow-up.
+  configureStream("10000","50000");expect("Microsteps","16","None");
+  expect("Interpolation","1","None");expect("HoldAfterMove","1","None");expect("Enable","1","None");
+  // Two 64-run producer batches per 128-symbol callback, not an always-full ring.
+  fake::state.producer_pumps=2;
+  expect("Move","1600","true");drain();
+  assert(TmotorRuntime.position()==1600 && TmotorRuntime.enabled() && TmotorRuntime.positionValid());
+  uint64_t interval=0;unsigned pulse=0;
+  for(size_t j=1;j<fake::state.symbols.size();++j) {
+    const auto& symbol=fake::state.symbols[j];interval+=symbol.duration0+symbol.duration1;
+    if(symbol.level1) {assert(interval==tmotor::motionTicks(pulse++,1600,10000,50000));interval=0;}
+  }
+  assert(pulse==1600 && interval==0);
+  const auto report=TmotorHardware.streamReport();
+  assert(report.valid && report.cause==0 && report.prepared==1600 && report.produced);
+  assert(report.evaluations==1600 && report.yields>0);
+  command("Status");assert(strstr(response,"\"StreamDiagnostic\":{") && strstr(response,"\"Cause\":\"None\""));
+  assert(strlen(response)<sizeof(response)-1 && response[strlen(response)-1]=='}');
+  expect("Move","-1600","true");drain();assert(TmotorRuntime.position()==0 && TmotorRuntime.enabled());
+  expect("Enable","0","None");checkFreed();
+  // Preserve every old planner interval while removing repeated whole-ramp searches.
+  unsigned legacy_evaluations=0,legacy_index=0;
+  while(legacy_index<1600) {
+    const unsigned limit=legacy_index<800?800:1600;
+    const auto ticks=tmotor::motionTicks(legacy_index,1600,10000,50000);++legacy_evaluations;
+    unsigned lo=legacy_index+1,hi=limit;
+    while(lo<hi) {const auto mid=lo+(hi-lo)/2;++legacy_evaluations;if(tmotor::motionTicks(mid,1600,10000,50000)==ticks)lo=mid+1;else hi=mid;}
+    legacy_index=lo;
+  }
+  assert(legacy_evaluations==14352 && report.evaluations*8<legacy_evaluations);
+  // Normal full-buffer transitions and a zero-output MEM_FULL retry are not faults.
+  configureStream("10000","50000");expect("Enable","1","None");
+  fake::state.auto_encode=false;fake::state.running=true;
+  expect("Move","1600","true");assert(!fakeEncodeChunk(256));
+  auto* normal=reinterpret_cast<tmotor::StreamEncoder*>(fake::state.active_encoder);
+  assert(!fakeEncodeChunk(0) && normal->pending && normal->fault==0);
+  fakeEncodeAll();fakeComplete();drain();assert(TmotorRuntime.positionValid());checkFreed();
+  // Invalid copy encoder response is a distinct fault; it never becomes a fake EOF.
+  configureStream();expect("Enable","1","None");fake::state.copy_no_progress=true;
+  expect("Move","1600","true");drain();
+  assert(!strcmp(TmotorRuntime.error(),"StreamUnderrun") && TmotorHardware.streamReport().cause==3);
+  assert(!TmotorRuntime.positionValid());checkFreed();
+
   // Stable interval integration against an independent long-double time oracle.
   for(uint32_t n:{1U,2U,3U,17U,1000U,1000000U,tmotor::MaxJobPulses}) {
     for(uint32_t v:{1U,10000U,50000U,100000U,200000U}) {
@@ -91,6 +134,7 @@ int main() {
       assert(fakeEncodeChunk());assert(stream->fault==2);
     }
     fakeComplete();drain();assert(!TmotorRuntime.positionValid() && !TmotorRuntime.enabled());
+    assert(TmotorHardware.streamReport().valid && TmotorHardware.streamReport().cause==(fault?2U:1U));
     assert(events.back().find(fault?"TimingViolation":"StreamUnderrun")!=std::string::npos);checkFreed();
   }
   // An encoder that starts on time but consumes the remaining buffer time fails.
