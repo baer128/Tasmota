@@ -140,8 +140,8 @@ void Controller::poll(uint32_t now_ms) {
     failMotion(Error::PositionMismatch);
     return;
   }
-  // Policy: always stop pulses and disable after completion.
-  if (!backend_->halt()) { failMotion(Error::StopFailed); return; }
+  // Successful completion may retain power; abort/fault always uses halt().
+  if (!backend_->complete(config_.hold_after_move)) { failMotion(Error::StopFailed); return; }
   position_ = target_;
   state_ = State::Ready;
   completion_pending_ = true;

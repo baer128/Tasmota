@@ -85,14 +85,14 @@ void TmotorStatusJson(char* out,size_t size) {
     "\"Mode\":\"%s\",\"Microsteps\":%u,\"Speed\":%u,\"Accel\":%u,\"Current\":%u,\"HoldCurrent\":%u,\"CurrentLimit\":%u,"
     "\"NominalRun_uA\":%u,\"NominalHold_uA\":%u,\"IRUN\":%u,\"IHOLD\":%u,\"VSENSE\":%u,"
     "\"RegistersApplied\":%s,\"CurrentRegisterReadback\":\"NotSupported_WriteOnly\","
-    "\"SpeedUnit\":\"Microsteps/s\",\"AccelUnit\":\"Microsteps/s^2\",\"MaxMoveMicrosteps\":4096,\"MaxDuration_s\":120,\"HoldAfterMove\":false}",
+    "\"SpeedUnit\":\"Microsteps/s\",\"AccelUnit\":\"Microsteps/s^2\",\"MaxMoveMicrosteps\":4096,\"MaxDuration_s\":120,\"HoldAfterMove\":%s}",
     TmotorRuntime.state(),TmotorRuntime.error(),TmotorStorageError,TmotorRuntime.disableReason(),TmotorRuntime.enabled()?"true":"false",pins?"true":"false",
     TmotorRuntime.enabled()&&d.communication?"true":"false",TmotorRuntime.enabled()?"true":"false",TmotorRuntime.busy()?"true":"false",
     (long long)TmotorRuntime.position(),TmotorRuntime.positionValid()?"true":"false",TmotorRuntime.requested(),
     id,last_id,last.state,last.error,s.address,s.rsense_uohm/1000000,s.rsense_uohm%1000000,s.rsense_set?"true":"false",s.reverse?1:0,
     s.spread?"SpreadCycle":"StealthChop",s.microsteps,s.speed,s.accel,s.run,s.hold,s.current_limit,
     unsigned(p.run_ma*1000),unsigned(p.hold_ma*1000),p.irun,p.ihold,p.vsense?1:0,
-    TmotorRuntime.enabled()&&d.registers&&d.current_write_ack?"true":"false");
+    TmotorRuntime.enabled()&&d.registers&&d.current_write_ack?"true":"false",s.hold_after_move?"true":"false");
 }
 void TmotorPublishEvent() {
   tmotor::MoveResult result;

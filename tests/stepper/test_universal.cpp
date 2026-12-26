@@ -42,7 +42,7 @@ void postDefaults() {
   test_web.verb=HTTP_POST;
   test_web.args={{"token",TmotorBootId},{"confirm","1"},{"Address","3"},{"Rsense","0.12"},
     {"Microsteps","16"},{"Reverse","0"},{"Current","200"},{"HoldCurrent","85"},
-    {"CurrentLimit","200"},{"Mode","SpreadCycle"},{"Speed","100"},{"Accel","200"}};
+    {"HoldAfterMove","0"},{"CurrentLimit","200"},{"Mode","SpreadCycle"},{"Speed","100"},{"Accel","200"}};
 }
 int main() {
   fresh(); events.clear();
@@ -210,6 +210,89 @@ int main() {
   postDefaults();test_web.args.erase("Address");HandleTmc2209();assert(web_html.find("MissingParameter")!=std::string::npos);
   expect("Enable","1","None");fake::state.running=true;expect("Move","10","true");
   postDefaults();HandleTmc2209();assert(web_html.find("Busy")!=std::string::npos && files[TmotorConfigFile]==file);
+  // Hold option: strict console query/validation, v1 compatibility, v2 persistence.
+  fresh();command("HoldAfterMove");assert(!strcmp(response,"{\"StepperHoldAfterMove\":0}"));
+  for(const char* bad:{"2","-1","true","1x","1.0","4294967296"}) {
+    command("HoldAfterMove",bad);assert(!strstr(response,"\"Error\":\"None\""));
+    assert(!TmotorRuntime.settings().hold_after_move);
+  }
+  expect("HoldAfterMove","1","None");const auto held_file=files[TmotorConfigFile];
+  assert(held_file.find("\"Version\":2")!=std::string::npos);
+  assert(!strcmp(TmotorRuntime.configure(defaults),"None"));
+  Xdrv125(FUNC_PRE_INIT);command("HoldAfterMove");
+  assert(!strcmp(response,"{\"StepperHoldAfterMove\":1}") && !TmotorRuntime.enabled());
+  assert(fake::state.en_low==0 && fake::state.transmissions==0 && fake::state.gpio[2]==1);
+  std::string legacy=held_file;
+  // Build the old schema explicitly, independently of the new encoder.
+  legacy="{\"Version\":1,\"Address\":3,\"Rsense\":0.12,\"RsenseSet\":1,\"Microsteps\":16,\"Reverse\":0,\"Current\":200,\"HoldCurrent\":85,\"CurrentLimit\":200,\"Mode\":\"SpreadCycle\",\"Speed\":100,\"Accel\":200}";
+  files[TmotorConfigFile]=legacy;TmotorLoadSettings();
+  assert(!strcmp(TmotorStorageError,"None") && !TmotorRuntime.settings().hold_after_move);
+  assert(files[TmotorConfigFile]==legacy); // No boot migration write.
+  for(const char* bad:{"2","-1","true","null","\"1\""}) {
+    auto broken=held_file;const auto at=broken.find("\"HoldAfterMove\":1");
+    broken.replace(at,17,std::string("\"HoldAfterMove\":")+bad);
+    files[TmotorConfigFile]=broken;TmotorLoadSettings();assert(!strcmp(TmotorStorageError,"SettingsInvalid"));
+  }
+  fresh();expect("HoldAfterMove","1","None");expect("Enable","1","None");
+  expect("HoldAfterMove","0","DisableBeforeConfig");
+  const unsigned high=fake::state.en_high, register_writes=fake::state.writes;
+  const size_t acquisitions=std::count(fake::state.calls.begin(),fake::state.calls.end(),"uart_driver_install");
+  assert((fake::state.regs[0x10]&31)==2 && ((fake::state.regs[0x10]>>8)&31)==6);
+  assert(fake::state.regs[0x11]==20 && ((fake::state.regs[0x10]>>16)&15)==1);
+  events.clear();
+  for(const char* move:{"160","-160","16"}) {
+    fake::state.running=true;expect("Move",move,"true");expect("HoldAfterMove","0","Busy");
+    SettingsSave(0);assert(TmotorSavePending);fakeComplete();drain();
+    assert(TmotorRuntime.enabled() && !TmotorRuntime.busy() && TmotorRuntime.positionValid());
+    assert(fake::state.gpio[2]==0 && fake::state.en_high==high);
+    assert(fake::state.channel && fake::state.encoder && fake::state.installed[2]);
+    assert(fake::state.writes==register_writes && !TmotorSavePending);
+    command("Status");
+    for(const char* field:{"\"State\":\"Enabled\"","\"HoldAfterMove\":true","\"Initialized\":true","\"RegistersApplied\":true"}) assert(strstr(response,field));
+  }
+  assert(TmotorRuntime.position()==16 && events.size()==3);
+  assert(std::count(fake::state.calls.begin(),fake::state.calls.end(),"uart_driver_install")==int(acquisitions));
+  expect("Enable","0","None");assert(fake::state.gpio[2]==1 && !TmotorRuntime.enabled());
+  assert(TmotorRuntime.positionValid() && !fake::state.channel && !fake::state.installed[2]);
+  expect("HoldAfterMove","0","None");expect("Enable","1","None");expect("Move","1","true");drain();
+  assert(!TmotorRuntime.enabled() && fake::state.gpio[2]==1);
+  // Hold never weakens abort, cleanup-failure, fault, timeout or restart safety.
+  for(const char* action:{"Stop","Enable","uart_read_bytes","rmt_disable","Timeout","Restart","Interrupt"}) {
+    fresh();events.clear();expect("HoldAfterMove","1","None");expect("Enable","1","None");
+    fake::state.running=true;expect("Move","160","true");
+    if(!strcmp(action,"Stop")) expect("Stop","","Stopped");
+    else if(!strcmp(action,"Enable")) expect("Enable","0","Stopped");
+    else if(!strcmp(action,"Restart")) Xdrv125(FUNC_ABOUT_TO_RESTART);
+    else if(!strcmp(action,"Interrupt")) Xdrv125(FUNC_INTERRUPT_STOP);
+    else if(!strcmp(action,"Timeout")) fake::state.now+=122001;
+    else {fake::state.fail=action;fake::state.now+=101;if(!strcmp(action,"rmt_disable")) fakeComplete();}
+    drain();assert(!TmotorRuntime.enabled() && !TmotorRuntime.positionValid() && fake::state.gpio[2]==1);
+    assert(events.size()==1 && events[0].find("Completed")==std::string::npos);
+    fake::state.fail.clear();
+  }
+  // Held completion may immediately schedule the next job from a Rules callback.
+  fresh();events.clear();expect("HoldAfterMove","1","None");expect("Enable","1","None");
+  expect("Move","1","true");
+  event_callback=[](){event_callback=nullptr;expect("Move","2","true");};
+  drain();assert(TmotorRuntime.busy());drain();
+  assert(events.size()==2 && TmotorRuntime.position()==3 && TmotorRuntime.enabled());
+  for(uint32_t hook:{FUNC_ABOUT_TO_RESTART,FUNC_INTERRUPT_STOP}) {
+    fresh();expect("HoldAfterMove","1","None");expect("Enable","1","None");expect("Move","1","true");drain();
+    Xdrv125(hook);assert(!TmotorRuntime.enabled() && fake::state.gpio[2]==1);
+  }
+  // Pending saves are also flushed after a manual abort, even without another tick.
+  fresh();expect("HoldAfterMove","1","None");expect("Enable","1","None");fake::state.running=true;
+  expect("Move","160","true");SettingsSave(0);const auto abort_writes=settings_writes;
+  expect("Stop","","Stopped");drain();
+  assert(!TmotorSavePending && settings_writes==abort_writes+1 && !TmotorRuntime.positionValid());
+  // Continue UART supervision after a successful held move.
+  fresh();expect("HoldAfterMove","1","None");expect("Enable","1","None");expect("Move","1","true");drain();
+  fake::state.no_reply=true;fake::state.now+=101;drain();
+  assert(!TmotorRuntime.enabled() && !TmotorRuntime.positionValid() && fake::state.gpio[2]==1);
+  fresh();postDefaults();test_web.args["HoldAfterMove"]="1";HandleTmc2209();
+  assert(TmotorRuntime.settings().hold_after_move && web_html.find("name='HoldAfterMove'")!=std::string::npos);
+  const auto held_web=files[TmotorConfigFile];test_web.args["HoldAfterMove"]="2";HandleTmc2209();
+  assert(files[TmotorConfigFile]==held_web && web_html.find("Expected_0_1")!=std::string::npos);
   fresh();
-  puts("PASS: configurable pins, persistent decimal Rsense/current limit/reverse, native web handler validation/authentication, unique job results, abort/failure/no duplicate events (host SDK/HTTP simulation)");
+  puts("PASS: configurable pins, persistent decimal Rsense/current limit/reverse, native web handler validation/authentication, unique job results, deferred SaveData 1 saves, persistent HoldAfterMove, v1 migration, no EN glitch/reinit, hold faults/restart (host SDK/HTTP simulation)");
 }

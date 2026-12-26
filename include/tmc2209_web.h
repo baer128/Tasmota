@@ -13,7 +13,7 @@ void HandleTmc2209() {
     if(Webserver->arg("token")!=TmotorBootId || Webserver->arg("confirm")!="1") message="ConfirmationRequired";
     else {
       auto next=TmotorRuntime.settings();
-      const char* keys[]={"Address","Rsense","Microsteps","Reverse","Current","HoldCurrent","CurrentLimit","Mode","Speed","Accel"};
+      const char* keys[]={"Address","Rsense","Microsteps","Reverse","Current","HoldCurrent","CurrentLimit","Mode","Speed","Accel","HoldAfterMove"};
       for(const char* key:keys) {
         if(!Webserver->hasArg(key)) { message="MissingParameter"; break; }
         String value=Webserver->arg(key);
@@ -34,6 +34,7 @@ void HandleTmc2209() {
   WSContentSend_P(PSTR("<p><label for='Rsense'>R_SENSE (ohm)</label><input id='Rsense' name='Rsense' type='number' required min='0.01' max='1' step='0.000001' value='%u.%06u'></p><p><label>Microsteps per full step</label><select name='Microsteps' id='Microsteps'>"),s.rsense_uohm/1000000,s.rsense_uohm%1000000);
   for(unsigned n=1;n<=256;n*=2) WSContentSend_P(PSTR("<option value='%u'%s>%u</option>"),n,n==s.microsteps?" selected":"",n);
   WSContentSend_P(PSTR("</select></p><p><label>Reverse physical direction</label><select name='Reverse'><option value='0'%s>Off</option><option value='1'%s>On</option></select></p>"),s.reverse?"":" selected",s.reverse?" selected":"");
+  WSContentSend_P(PSTR("<p><label>Hold after completed move</label><select name='HoldAfterMove'><option value='0'%s>Off (disable motor)</option><option value='1'%s>On (hold current)</option></select></p>"),s.hold_after_move?"":" selected",s.hold_after_move?" selected":"");
   TmotorWebNumber("CurrentLimit","Motor/board current limit (mA RMS)",s.current_limit,29,1000);
   TmotorWebNumber("Current","Run current (mA RMS)",s.run,29,1000);
   TmotorWebNumber("HoldCurrent","Hold current (mA RMS)",s.hold,29,1000);

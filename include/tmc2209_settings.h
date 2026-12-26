@@ -55,22 +55,28 @@ inline const char* setSetting(MotionSettings& s,const char* key,const char* text
   else if(!strcmp(key,"HoldCurrent")) { if(v<29 || v>1000) return "HoldCurrentRange_29_1000"; s.hold=v; }
   else if(!strcmp(key,"CurrentLimit")) { if(v<29 || v>1000) return "CurrentLimitRange_29_1000"; s.current_limit=v; }
   else if(!strcmp(key,"Address")) { if(v>3) return "AddressRange_0_3"; s.address=v; }
+  else if(!strcmp(key,"HoldAfterMove")) { if(v>1) return "Expected_0_1"; s.hold_after_move=v; }
   else if(!strcmp(key,"Reverse")) { if(v>1) return "Expected_0_1"; s.reverse=v; }
   else return "UnknownSetting";
   return "None";
 }
 inline bool encodeSettings(const MotionSettings& s,char* out,size_t size) {
-  const int n=snprintf(out,size,"{\"Version\":1,\"Address\":%u,\"Rsense\":%u.%06u,\"RsenseSet\":%u,\"Microsteps\":%u,\"Reverse\":%u,\"Current\":%u,\"HoldCurrent\":%u,\"CurrentLimit\":%u,\"Mode\":\"%s\",\"Speed\":%u,\"Accel\":%u}",
-      s.address,s.rsense_uohm/1000000,s.rsense_uohm%1000000,s.rsense_set?1:0,s.microsteps,s.reverse?1:0,
+  const int n=snprintf(out,size,"{\"Version\":2,\"HoldAfterMove\":%u,\"Address\":%u,\"Rsense\":%u.%06u,\"RsenseSet\":%u,\"Microsteps\":%u,\"Reverse\":%u,\"Current\":%u,\"HoldCurrent\":%u,\"CurrentLimit\":%u,\"Mode\":\"%s\",\"Speed\":%u,\"Accel\":%u}",
+      s.hold_after_move?1:0,s.address,s.rsense_uohm/1000000,s.rsense_uohm%1000000,s.rsense_set?1:0,s.microsteps,s.reverse?1:0,
       s.run,s.hold,s.current_limit,s.spread?"SpreadCycle":"StealthChop",s.speed,s.accel);
   return n>0 && size_t(n)<size;
 }
 inline bool decodeSettings(char* json,MotionSettings& result) {
   if(!json || strlen(json)>=384) return false;
   JsonParser parser(json); auto root=parser.getRootObject();
-  if(!root || root.size()!=12) return false;
-  if(!root["Version"].isNum() || strcmp(root["Version"].getStr(),"1")) return false;
-  MotionSettings s;
+  if(!root || !root["Version"].isNum()) return false;
+  const bool legacy=!strcmp(root["Version"].getStr(),"1");
+  if((!legacy && strcmp(root["Version"].getStr(),"2")) || root.size()!=(legacy?12:13)) return false;
+  MotionSettings s; // Version 1 defaults to HoldAfterMove=false; no boot rewrite.
+  if(!legacy) {
+    auto hold=root["HoldAfterMove"];
+    if(!hold.isNum() || strcmp(setSetting(s,"HoldAfterMove",hold.getStr()),"None")) return false;
+  }
   const char* keys[]={"Address","Rsense","Microsteps","Reverse","Current","HoldCurrent","CurrentLimit","Mode","Speed","Accel"};
   for(const char* key:keys) {
     auto token=root[key];

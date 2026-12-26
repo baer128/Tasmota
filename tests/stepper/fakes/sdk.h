@@ -74,7 +74,7 @@ struct State {
   rmt_tx_event_callbacks_t callbacks{}; void* callback_context=nullptr;
   unsigned gpio[40] = {};
   unsigned gpio_mode[40] = {};
-  unsigned now=0, enabled=0, transmissions=0, en_low=0, writes=0, gconf_writes=0;
+  unsigned now=0, enabled=0, transmissions=0, en_low=0, en_high=0, writes=0, gconf_writes=0;
   uint8_t address=0;
   int enable_pin=TMOTOR_ENABLE, uart_rx=-1, uart_tx=-1;
   std::array<uint32_t,128> regs{};
@@ -148,6 +148,7 @@ inline int uart_read_bytes(int,void* out,size_t,int) {
 }
 inline int uart_get_buffered_data_len(int,size_t* n) { *n=fake::state.rx.size(); return ESP_OK; }
 inline int gpio_set_level(int pin,int level) {
+  if(pin==fake::state.enable_pin && level) ++fake::state.en_high;
   if(pin==fake::state.enable_pin && !level) ++fake::state.en_low;
   if(!fake::ok("gpio_set_level")) return ESP_FAIL;
   fake::state.gpio[pin]=level; return ESP_OK;

@@ -51,6 +51,14 @@ void checkCompletion(Controller& c, Error result, uint32_t job = 7) {
 
 int main() {
   {
+    Fake f; Controller c(&f,true); auto cfg=config(); cfg.hold_after_move=true;
+    assert(c.initialize(cfg)==Error::None && c.reference(0)==Error::None);
+    assert(c.move(7,160,0)==Error::None); f.next.executed_pulses=160;
+    c.poll(1); // A backend without explicit hold support must fail safely.
+    assert(c.fault()==Error::StopFailed && !c.positionKnown());
+    checkCompletion(c,Error::StopFailed);
+  }
+  {
     Fake f; Controller c(&f); // Physical backend presence alone cannot unlock.
     assert(c.initialize(config()) == Error::HardwareLocked);
     assert(c.move(7, 160, 0) == Error::HardwareLocked);

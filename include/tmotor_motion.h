@@ -14,6 +14,7 @@ struct MotionSettings {
   uint32_t speed = 100, accel = 200; // STEP pulses/s and STEP pulses/s^2.
   uint8_t address = 3;
   bool spread = true;
+  bool hold_after_move = false;
 };
 // Run current is still floored. The hold request is rounded to the closest
 // *whole-mA nominal register value*: 85 mA selects 85.232 mA, not 56.821 mA.

@@ -126,3 +126,12 @@ AI-assisted follow-up reproduced the silent idle disable after settings-save
 hooks, preserved idle enable across those hooks while retaining motion/interrupt/
 restart stops, and added state/reason reporting and regression tests. No device
 access or flashing; see `docs/tmc2209-enable-fix.md`.
+
+The 2026-12-26 SettingsSave/HoldAfterMove follow-up defers normal settings saves
+while moving and adds persistent console/web hold policy with fault-safe disable.
+AI assistance covered implementation, simulated regression tests, local builds
+and documentation. The maintainer reports successful physical UART, RMT STEP/DIR,
+ramp and asynchronous motion tests on the prior firmware with a 17HE19-2004S;
+no pulse timing correction was needed. The new save/hold behavior and physical
+hold-current transition have not yet been tested on hardware. No agent hardware
+access, flashing, push or publication. See `docs/tmc2209-save-hold.md`.

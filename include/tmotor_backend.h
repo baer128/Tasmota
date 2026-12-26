@@ -49,6 +49,7 @@ class HardwareBackend : public generic_stepper::Backend {
   generic_stepper::Error reserveUart(const generic_stepper::Config&) override;
   generic_stepper::Error verifyDriver(const generic_stepper::Config&) override;
   generic_stepper::Error reservePulseEngine(const generic_stepper::Config&) override;
+  bool complete(bool hold) override;
   bool halt() override;
   bool release() override;
   bool start(int32_t pulses) override;

@@ -48,6 +48,19 @@ void UartStream::flush() {
   if (port < 0 || uart_wait_tx_done(uart_port_t(port), pdMS_TO_TICKS(20)) != ESP_OK) failed = true;
 }
 
+bool HardwareBackend::complete(bool hold) {
+  if (!hold) return halt();
+  // Only after wait_all_done: disable RMT before freeing its payload, keep
+  // EN low and UART/channel/encoder owned for the next job. TMC2209 applies
+  // the preloaded IHOLD using its standstill/TPOWERDOWN/IHOLDDELAY sequencer.
+  if (!motion_ || !power_ || !rmt_enabled_ ||
+      !tx_done_.load(std::memory_order_acquire)) return false;
+  if (rmt_disable(channel_) != ESP_OK) return false;
+  rmt_enabled_ = false;
+  if (pulses_) { heap_caps_free(pulses_); pulses_ = nullptr; }
+  return gpio_get_level(gpio_num_t(pins_.enable)) == 0;
+}
+
 bool HardwareBackend::halt() {
   if (!pins_.distinct() || (!approved_ && !en_owned_)) return false; // Only after explicit integration approval.
   // Set latch before enabling output. Boot hook runs AFTER ROM strapping.

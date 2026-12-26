@@ -26,6 +26,7 @@ struct Config {
   uint32_t acceleration = 0;    // STEP pulses per second squared.
   uint32_t timeout_ms = 0;
   bool reverse = false;
+  bool hold_after_move = false;
   uint8_t uart_address = 0;
 };
 
@@ -52,6 +53,9 @@ class Backend {
   virtual Error reserveUart(const Config&) = 0;
   virtual Error verifyDriver(const Config&) = 0;
   virtual Error reservePulseEngine(const Config&) = 0;
+  // Called only after sample confirms completion. Hold must quiesce pulses
+  // without disabling power; unsupported backends reject it safely.
+  virtual bool complete(bool hold) { return !hold && halt(); }
   virtual bool halt() = 0;
   virtual bool release() = 0;
   virtual bool start(int32_t pulses) = 0;

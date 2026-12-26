@@ -63,6 +63,7 @@ class Runtime {
     c.sense_ohm=settings_.rsense_uohm/1000000.0f;
     c.run_rms_ma=settings_.run; c.hold_rms_ma=settings_.hold;
     c.motor_limit_rms_ma=settings_.current_limit;
+    c.hold_after_move=settings_.hold_after_move;
     c.microsteps=settings_.microsteps; c.uart_address=settings_.address; c.reverse=settings_.reverse;
     c.speed_hz=settings_.speed; c.acceleration=settings_.accel; c.timeout_ms=122000;
     auto e=controller_.initialize(c);
@@ -114,9 +115,10 @@ class Runtime {
   }
  private:
   const char* finish(const char* reason) {
-    const auto e=controller_.shutdown();
-    enabled_=false;
-    disable_reason_=!strcmp(reason,"None") ? (active_ ? "Completed" : "Command") : reason;
+    const bool hold=active_ && !strcmp(reason,"None") && settings_.hold_after_move;
+    const auto e=hold ? generic_stepper::Error::None : controller_.shutdown();
+    enabled_=hold;
+    disable_reason_=hold ? "None" : !strcmp(reason,"None") ? (active_ ? "Completed" : "Command") : reason;
     error_=e==generic_stepper::Error::None ? reason : generic_stepper::errorName(e);
     if(active_) {
       const bool success=!strcmp(error_,"None");

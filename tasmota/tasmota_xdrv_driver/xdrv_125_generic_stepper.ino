@@ -29,6 +29,7 @@ void CmndStepperAccel(void);
 void CmndStepperMicrosteps(void);
 void CmndStepperCurrent(void);
 void CmndStepperHoldCurrent(void);
+void CmndStepperHoldAfterMove(void);
 void CmndStepperMode(void);
 void CmndStepperEnable(void);
 void CmndStepperReset(void);
@@ -36,7 +37,7 @@ void CmndStepperAddress(void);
 void CmndStepperRsense(void);
 void CmndStepperReverse(void);
 void CmndStepperCurrentLimit(void);
-const char kGenericStepperCommands[] PROGMEM = "Stepper|Status|Move|Stop|HardwareTest|Speed|Accel|Microsteps|Current|HoldCurrent|Mode|Enable|Reset|Address|Rsense|Reverse|CurrentLimit";
+const char kGenericStepperCommands[] PROGMEM = "Stepper|Status|Move|Stop|HardwareTest|Speed|Accel|Microsteps|Current|HoldCurrent|Mode|Enable|Reset|Address|Rsense|Reverse|CurrentLimit|HoldAfterMove";
 #else
 const char kGenericStepperCommands[] PROGMEM = "Stepper|Status|Move|Stop";
 #endif
@@ -45,7 +46,7 @@ void (* const GenericStepperCommands[])(void) PROGMEM = {
 #ifdef USE_TMC2209
   , &CmndStepperHardwareTest, &CmndStepperSpeed, &CmndStepperAccel,
   &CmndStepperMicrosteps, &CmndStepperCurrent, &CmndStepperHoldCurrent,
-  &CmndStepperMode, &CmndStepperEnable, &CmndStepperReset, &CmndStepperAddress, &CmndStepperRsense, &CmndStepperReverse, &CmndStepperCurrentLimit
+  &CmndStepperMode, &CmndStepperEnable, &CmndStepperReset, &CmndStepperAddress, &CmndStepperRsense, &CmndStepperReverse, &CmndStepperCurrentLimit, &CmndStepperHoldAfterMove
 #endif
 };
 
@@ -121,6 +122,10 @@ void CmndStepperAccel() { TmotorSetting("Accel"); }
 void CmndStepperMicrosteps() { TmotorSetting("Microsteps"); }
 void CmndStepperCurrent() { TmotorSetting("Current"); }
 void CmndStepperHoldCurrent() { TmotorSetting("HoldCurrent"); }
+void CmndStepperHoldAfterMove() {
+  if(XdrvMailbox.data_len) { TmotorSetting("HoldAfterMove"); return; }
+  Response_P(PSTR("{\"StepperHoldAfterMove\":%u}"),TmotorRuntime.settings().hold_after_move?1:0);
+}
 void CmndStepperAddress() { TmotorSetting("Address"); }
 void CmndStepperMode() { TmotorSetting("Mode"); }
 void CmndStepperRsense() { TmotorSetting("Rsense"); }
