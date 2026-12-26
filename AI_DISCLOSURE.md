@@ -105,3 +105,10 @@ microsteps (STEP pulses) directly, and Position counts those pulses. Speed and
 acceleration retain their existing full-step units. AI assistance updated the
 implementation, regression tests, instructions and OTA build; no hardware access,
 flashing or push was performed. See `docs/tmotor-microsteps-results.json`.
+
+The subsequent 2026-12-26 correction also changes StepperSpeed and StepperAccel
+to microsteps/s and microsteps/s^2, without resolution multiplication. Numeric
+defaults remain 100/200; pulse-rate ceilings remain 10000/1000000. Regression
+tests compare identical pulse timing across all nine resolutions. No jerk,
+additional motion commands or feeder logic were introduced. Evidence is in
+`docs/tmotor-pulse-units-results.json`; earlier unit statements are historical.

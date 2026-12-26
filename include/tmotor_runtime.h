@@ -44,8 +44,8 @@ class Runtime {
     c.run_rms_ma=settings_.run; c.hold_rms_ma=settings_.hold;
     c.motor_limit_rms_ma=1000; // Software ceiling, NOT a verified motor rating.
     c.microsteps=settings_.microsteps; c.uart_address=settings_.address;
-    c.speed_hz=settings_.speed*settings_.microsteps;
-    c.acceleration=settings_.accel*settings_.microsteps;
+    c.speed_hz=settings_.speed;
+    c.acceleration=settings_.accel;
     c.timeout_ms=122000;
     auto e=controller_.initialize(c);
     if (e==generic_stepper::Error::None) e=controller_.reference(0);
@@ -80,9 +80,9 @@ class Runtime {
     const int32_t limit=MaxJobPulses;
     if(!pulses || pulses < -limit || pulses > limit) return "MovePulseLimit_4096";
     if ((pulses>0 && position_>INT64_MAX-pulses) || (pulses<0 && position_<INT64_MIN-int64_t(pulses))) return "PositionOverflow";
-    // Move and position count STEP pulses; only speed/acceleration use full steps.
-    if (!jobTicks(pulses<0 ? -pulses:pulses,settings_.speed*settings_.microsteps,
-                  settings_.accel*settings_.microsteps)) return "MoveDurationLimit_120s";
+    // Move, position, speed and acceleration all use the configured STEP-pulse unit.
+    if (!jobTicks(pulses<0 ? -pulses:pulses,settings_.speed,
+                  settings_.accel)) return "MoveDurationLimit_120s";
     requested_=pulses;
     const auto e=controller_.move(1,pulses,millis()); // One job, no queue or re-entrant owner.
     if(e!=generic_stepper::Error::None) {

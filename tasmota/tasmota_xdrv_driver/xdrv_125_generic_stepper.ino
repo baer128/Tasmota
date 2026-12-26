@@ -53,7 +53,7 @@ void CmndStepperStatus(void) {
       "\"Address\":%u,\"Mode\":\"%s\",\"Microsteps\":%u,\"Speed\":%u,\"Accel\":%u,"
       "\"Current\":%u,\"HoldCurrent\":%u,\"NominalRun_uA\":%u,\"NominalHold_uA\":%u,"
       "\"Sense_uOhm\":%u,\"CurrentProvisional\":true,\"IRUN\":%u,\"IHOLD\":%u,"
-      "\"SpeedUnit\":\"FullSteps/s\",\"AccelUnit\":\"FullSteps/s^2\",\"MaxMoveMicrosteps\":%u,\"MaxDuration_s\":120,\"HoldAfterMove\":false}}"),
+      "\"SpeedUnit\":\"Microsteps/s\",\"AccelUnit\":\"Microsteps/s^2\",\"MaxMoveMicrosteps\":%u,\"MaxDuration_s\":120,\"HoldAfterMove\":false}}"),
       TmotorRuntime.state(),TmotorRuntime.error(),TmotorRuntime.enabled()?"true":"false",
       TmotorRuntime.busy()?"true":"false",position,TmotorRuntime.positionValid()?"true":"false",
       TmotorRuntime.requested(),s.address,s.spread?"SpreadCycle":"StealthChop",s.microsteps,
@@ -120,7 +120,7 @@ bool TmotorNumber(int32_t& value) {
 void TmotorSetting(const char* command,unsigned field) {
   if(!XdrvMailbox.data_len) { CmndStepperStatus(); return; }
   int32_t value;
-  if(!TmotorNumber(value) || value<0 || value>1000000) { TmotorResult(command,"InvalidUnsignedInteger"); return; }
+  if(!TmotorNumber(value) || value<0) { TmotorResult(command,"InvalidUnsignedInteger"); return; }
   auto s=TmotorRuntime.settings();
   // Validate BEFORE narrowing to uint16/uint8.
   if(field==0) s.speed=value;

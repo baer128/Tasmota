@@ -8,7 +8,7 @@ constexpr unsigned MaxJobPulses = 4096;
 constexpr uint32_t MotionClock = 1000000; // 1 MHz fits the classic ESP32 APB divider.
 struct MotionSettings {
   uint16_t run = 200, hold = 85, microsteps = 16;
-  uint32_t speed = 100, accel = 200;
+  uint32_t speed = 100, accel = 200; // STEP pulses/s and STEP pulses/s^2.
   uint8_t address = 3;
   bool spread = true;
 };
@@ -21,10 +21,8 @@ inline CurrentPlan motionCurrent(const MotionSettings& s) {
 inline const char* validateMotion(const MotionSettings& s) {
   if (s.address > 3) return "AddressRange_0_3";
   if (!s.microsteps || s.microsteps > 256 || (s.microsteps & (s.microsteps-1))) return "MicrostepsPowerOfTwo_1_256";
-  if (!s.speed || s.speed > 1000) return "SpeedRange_1_1000";
-  if (s.speed * s.microsteps > 10000) return "PulseRateLimit_10000";
-  if (!s.accel || s.accel > 10000) return "AccelRange_1_10000";
-  if (s.accel * s.microsteps > 1000000) return "PulseAccelLimit_1000000";
+  if (!s.speed || s.speed > 10000) return "SpeedRange_1_10000";
+  if (!s.accel || s.accel > 1000000) return "AccelRange_1_1000000";
   if (s.run < 29 || s.run > 1000) return "CurrentRange_29_1000";
   if (s.hold < 29 || s.hold > s.run) return "HoldCurrentRange_29_RunCurrent";
   const auto p = motionCurrent(s);

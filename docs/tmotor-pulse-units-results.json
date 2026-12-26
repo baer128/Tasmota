@@ -1,0 +1,179 @@
+{
+  "date": "2026-12-26",
+  "source_parent_commit": "3240a8dc1e1a9f66f5d554c1aab6c71f9e8ab733",
+  "scope": "StepperMove, Speed and Accel use STEP pulses, pulses/s and pulses/s^2 without microstep-resolution scaling",
+  "host_tests": {
+    "status": "PASS",
+    "runs": 7,
+    "ubsan": true,
+    "c11_header_check": "PASS",
+    "io": "simulated SDK; no device access",
+    "regression": "Exact pulse counts; identical waveform timing at all 9 resolutions; independent 2.5 s trapezoid oracle; min/max rate limits; 120 s duration limit; status units"
+  },
+  "build": {
+    "environment": "tasmota32-tmotor-hwtest",
+    "status": "SUCCESS",
+    "clean_empty_object_cache": true,
+    "compiled_objects": 1664,
+    "flash_bytes": 1418338,
+    "static_ram_bytes": 60644,
+    "app_partition_bytes": 2949120,
+    "app_partition_free_bytes": 1530208,
+    "warnings": [
+      "<command-line>: warning: '__STDC_WANT_LIB_EXT1__' redefined",
+      "<command-line>: warning: '__STDC_WANT_LIB_EXT1__' redefined",
+      "<command-line>: warning: '__STDC_WANT_LIB_EXT1__' redefined",
+      "<command-line>: warning: '__STDC_WANT_LIB_EXT1__' redefined",
+      "<command-line>: warning: '__STDC_WANT_LIB_EXT1__' redefined",
+      "<command-line>: warning: '__STDC_WANT_LIB_EXT1__' redefined"
+    ],
+    "artifacts": [
+      {
+        "path": "build_output/firmware/tasmota32-tmotor-hwtest.bin",
+        "bytes": 1418912,
+        "sha256": "23b50b0e1acba8a16500045e29a634100975a7d4d0b165d89415dc91cf55f63a"
+      },
+      {
+        "path": "build_output/firmware/tasmota32-tmotor-hwtest.factory.bin",
+        "bytes": 2336416,
+        "sha256": "7599856eb2520920b74e34dd76ee1dd31ff6a7994b5671115a97b4072a1e8647"
+      },
+      {
+        "path": ".pio/build/tasmota32-tmotor-hwtest/firmware.elf",
+        "bytes": 10900372,
+        "sha256": "45cc3421d3dd1ade7b416c70a63665355aaa02f34250654b0b0a6bea9ccb8c8a"
+      }
+    ],
+    "rmt_completion_callback_section": ".iram0.text (verified in firmware.elf symbol table)"
+  },
+  "protected_files_unchanged_sha256": {
+    "partitions/esp32_partition_app2880k_fs320k.csv": "87247d833603f6670e4c42e833e23ff89b5d2f8c3d3c04ea0ad41f398e0f970c",
+    "boards/esp32.json": "877ae21b40507c6704266f0389aa0624beeb11c4bae6215c9169af6fa8d6839d",
+    "variants/tasmota/tasmota32-safeboot.bin": "22c7984df5a56ce961ecab3050165994bfe2e21122967b28f0a2b7c8a48b4e66"
+  },
+  "other_preserved_sources_sha256": {
+    "include/tmotor_display.h": "edc42026cace43f94eee583b6b4e1a65b6a680cd2a39483bbdf090adb97e4755",
+    "include/tmotor_hardware.h": "7a319f91d3ea3f8deb7ea440f1f263f9a82cc4b6ffc54c37311736c9d4563603",
+    "include/tmotor_policy.h": "3784952b95f4c3baea01f37708766d71087271e409fe6b6aa1983edfef345eec",
+    "platformio_tasmota_cenv.ini": "f9a5286d33457174ac408793e7c065e63f888ef7f8558395ad9f0a0da4114e4e",
+    "tasmota/user_config_override.h": "0760c2568384e3db8196afa2b1ad8ed4bfe7d9fe71470c3e0aad618320b8d159",
+    "tasmota/include/tasmota_version.h": "c1c38c1382e3fa7df8f79f48b263c32f42d5101c6e56ef371be602573e609bef"
+  },
+  "partitions": [
+    {
+      "name": "nvs",
+      "type": 1,
+      "subtype": 2,
+      "offset": 36864,
+      "size": 20480
+    },
+    {
+      "name": "otadata",
+      "type": 1,
+      "subtype": 0,
+      "offset": 57344,
+      "size": 8192
+    },
+    {
+      "name": "safeboot",
+      "type": 0,
+      "subtype": 0,
+      "offset": 65536,
+      "size": 851968
+    },
+    {
+      "name": "app0",
+      "type": 0,
+      "subtype": 16,
+      "offset": 917504,
+      "size": 2949120
+    },
+    {
+      "name": "spiffs",
+      "type": 1,
+      "subtype": 130,
+      "offset": 3866624,
+      "size": 327680
+    }
+  ],
+  "embedded": {
+    ".pio/build/tasmota32-tmotor-hwtest/bootloader.bin": {
+      "offset": 4096,
+      "bytes": 16608,
+      "sha256": "2de0a4b17d963b9a1a10aedd928e02549629043f4569efb240d6fd5b09e50c20"
+    },
+    ".pio/build/tasmota32-tmotor-hwtest/partitions.bin": {
+      "offset": 32768,
+      "bytes": 3072,
+      "sha256": "df5164adef86e2e25528e7ff467f688838d319dd4515ba1a2ba41a9d35a4b73f"
+    },
+    "variants/tasmota/tasmota32-safeboot.bin": {
+      "offset": 65536,
+      "bytes": 798976,
+      "sha256": "22c7984df5a56ce961ecab3050165994bfe2e21122967b28f0a2b7c8a48b4e66"
+    },
+    "build_output/firmware/tasmota32-tmotor-hwtest.bin": {
+      "offset": 917504,
+      "bytes": 1418912,
+      "sha256": "23b50b0e1acba8a16500045e29a634100975a7d4d0b165d89415dc91cf55f63a"
+    }
+  },
+  "image_headers": {
+    "app": {
+      "chip_id": 0,
+      "mode": "DIO",
+      "flash_size_MB": 4,
+      "segment_checksum": "PASS",
+      "appended_sha256": "PASS"
+    },
+    "bootloader": {
+      "chip_id": 0,
+      "mode": "DIO",
+      "flash_size_MB": 4,
+      "segment_checksum": "PASS",
+      "appended_sha256": "PASS"
+    }
+  },
+  "tested_sources_sha256": {
+    "include/generic_stepper.h": "1b6401a8f3036e8289f6f396666859cd74410a9bb0c4c9b8ba6f79bfb3b94b63",
+    "include/tmotor_backend.h": "5fea37f660e3a2af3bde9ee866f71bad444b0934d3608430dbe643aec5b4142d",
+    "tasmota/generic_stepper.cpp": "c60fad2e62932c173c0d471f8bb4c31e45bec1cc1a97940f686d33bc9a7c5f1d",
+    "tasmota/tasmota_xdrv_driver/xdrv_125_generic_stepper.ino": "fe38959f75f2d5e9aa008ce76b0aee01ea96b3e820a8578495ead7cae70a5482",
+    "tasmota/tmotor_backend.cpp": "ae0a1d2ab6f8efef3e166c77e02070a27553495035fc92b2e0b99a741736b130",
+    "tests/stepper/fakes/TMCStepper.h": "6c4647ad430461ba8c3a84c8410d06ccef9b37c11b669ba766bc692be228a218",
+    "tests/stepper/fakes/sdk.h": "902c3e1d6f78343c40b8f58fafe3af9cc25539f1484adfa182d82eb9110e9143",
+    "tests/stepper/test_backend.cpp": "05913609323b7600ae839be2cf250f7f2961cd8cfac91bebe44f9c3aa7622d72",
+    "tools/test-stepper.sh": "bf4c1007c87a737cefe46c6da9eaf319f23c59c84c2f526b35e8f08b5515e734",
+    "include/tmotor_motion.h": "7fd6ac2227cbfd58ee01087b999c63f3b8a3ebf2a6c561708e4fff61e8ad42cc",
+    "include/tmotor_runtime.h": "158fff6075b60ea1df9b0849678373560fc59204591d7bb2fd6ab4d9e3f04292",
+    "tests/stepper/fakes/esp_heap_caps.h": "8a59da8394c67591a2e99ab673339a4c7870b0fb2f2f7ef34afd554709506658",
+    "tests/stepper/test_motion.cpp": "efb68a3cf237aa4f4414fba2cb67d3cef3af378f9d5481498ccdd70f7bb5daed"
+  },
+  "hardware_verification": {
+    "user_reported_prior": [
+      "UART address 3",
+      "register access",
+      "SpreadCycle configuration"
+    ],
+    "new_motion_tested": false,
+    "agent_device_access": false,
+    "flashed": false,
+    "pushed": false
+  },
+  "limits": {
+    "pulses_per_job": 4096,
+    "duration_seconds": 120,
+    "pulse_rate_Hz": 10000,
+    "pulse_acceleration_per_s2": 1000000,
+    "position": "relative cumulative completed STEP pulse count; no encoder; mixed microstep resolutions do not represent uniform angular distance",
+    "speed_unit": "Microsteps/s",
+    "acceleration_unit": "Microsteps/s^2",
+    "default_speed": 100,
+    "default_acceleration": 200
+  },
+  "logs": [
+    "build_output/logs/tmotor-pulse-units-host.log",
+    "build_output/logs/tmotor-pulse-units-clean.log",
+    "build_output/logs/tmotor-pulse-units-build.log"
+  ]
+}

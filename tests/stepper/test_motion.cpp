@@ -33,7 +33,7 @@ void pulseCheck(unsigned count) {
   }
   assert(highs==count);
   const auto& s=TmotorRuntime.settings();
-  assert(ticks==tmotor::jobTicks(count,s.speed*s.microsteps,s.accel*s.microsteps));
+  assert(ticks==tmotor::jobTicks(count,s.speed,s.accel));
 }
 int main() {
   assert(fake::state.calls.empty());
@@ -50,16 +50,16 @@ int main() {
     command(name); assert(strstr(response,"\"Stepper\""));
   }
   fresh();
-  expect("Speed","0","SpeedRange"); expect("Speed","1001","SpeedRange");
-  expect("Speed","625","None"); expect("Speed","626","PulseRateLimit");
+  expect("Speed","0","SpeedRange"); expect("Speed","10001","SpeedRange");
+  expect("Speed","1","None"); expect("Speed","10000","None");
   expect("Speed","100","None");
-  expect("Accel","0","AccelRange"); expect("Accel","10001","AccelRange");
-  expect("Accel","10000","None"); expect("Accel","200","None");
+  expect("Accel","0","AccelRange"); expect("Accel","1000001","AccelRange");
+  expect("Accel","1","None"); expect("Accel","1000000","None"); expect("Accel","200","None");
   for(const char* v:{"0","3","255","257","65536"}) expect("Microsteps",v,"MicrostepsPowerOfTwo");
   expect("Speed","1","None");
   for(const char* v:{"1","2","4","8","16","32","64","128","256"}) expect("Microsteps",v,"None");
-  expect("Accel","3907","PulseAccelLimit"); expect("Accel","3906","None");
-  expect("Speed","40","PulseRateLimit"); expect("Speed","39","None");
+  expect("Accel","1000000","None"); expect("Accel","1000001","AccelRange");
+  expect("Speed","10000","None"); expect("Speed","10001","SpeedRange");
   expect("Microsteps","16","None"); expect("Accel","200","None"); expect("Speed","100","None");
   expect("Current","28","CurrentRange"); expect("Current","1001","CurrentRange");
   expect("HoldCurrent","28","HoldCurrentRange"); expect("HoldCurrent","201","HoldCurrentRange");
@@ -147,7 +147,31 @@ int main() {
     command("Status");
     assert(strstr(response,"\"Unit\":\"Microsteps\""));
     assert(strstr(response,"\"MaxMoveMicrosteps\":4096"));
-    assert(strstr(response,"\"SpeedUnit\":\"FullSteps/s\""));
+    assert(strstr(response,"\"SpeedUnit\":\"Microsteps/s\""));
+    assert(strstr(response,"\"AccelUnit\":\"Microsteps/s^2\""));
+  }
+  // Independent oracle: 200 pulses at 100/s, 200/s^2 take 2.5 s + setup.
+  // Resolution changes angular distance only, never pulse count or timing.
+  std::vector<rmt_symbol_word_t> baseline;
+  for(const char* micro:{"1","2","4","8","16","32","64","128","256"}) {
+    fresh(); expect("Microsteps",micro,"None");
+    expect("Enable","1","None"); expect("Move","200","true"); pulseCheck(200);
+    uint64_t ticks=0;
+    for(const auto& symbol:fake::state.symbols) ticks+=symbol.duration0+symbol.duration1;
+    assert(ticks>=2501000 && ticks<=2501200);
+    if(baseline.empty()) baseline=fake::state.symbols;
+    assert(baseline.size()==fake::state.symbols.size());
+    for(size_t i=0;i<baseline.size();++i) {
+      const auto& a=baseline[i]; const auto& b=fake::state.symbols[i];
+      assert(a.duration0==b.duration0 && a.duration1==b.duration1 && a.level0==b.level0 && a.level1==b.level1);
+    }
+    Xdrv125(FUNC_LOOP); assert(TmotorRuntime.position()==200);
+    expect("Speed","1","None"); expect("Accel","1","None");
+    expect("Enable","1","None"); expect("Move","120","MoveDurationLimit");
+    expect("Move","2","true"); pulseCheck(2); Xdrv125(FUNC_LOOP);
+    expect("Speed","10000","None"); expect("Accel","1000000","None");
+    expect("Enable","1","None"); expect("Move","4096","true"); pulseCheck(4096);
+    Xdrv125(FUNC_LOOP);
   }
   fresh(); expect("Current","260","None"); expect("Mode","StealthChop","None");
   expect("Enable","1","None"); assert(!tmotor::spreadCycleSelected(fake::state.regs[0],fake::state.regs[6]));
@@ -160,5 +184,5 @@ int main() {
       assert(a>=2 && (a>b?a-b:b-a)<=1);
     }
   }
-  puts("PASS: all motion commands/ranges, microstep move units, current quantization, asynchronous RMT ramp, reversal, stop, reset, faults, cleanup, restart hooks (simulated IO)");
+  puts("PASS: all motion commands/ranges, microstep move/speed/accel units and resolution-independent timing, current quantization, asynchronous RMT ramp, reversal, stop, reset, faults, cleanup, restart hooks (simulated IO)");
 }
