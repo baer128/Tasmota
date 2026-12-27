@@ -12,7 +12,7 @@ Der gesperrte Adapter-Prototyp wird mit
 [stepper-adapter.md](stepper-adapter.md). Hosttests: `./tools/test-stepper.sh`.
 
 Der aktuelle universelle und ausdrücklich bewegungsfähige TMC2209-Treiber wird
-mit `./tools/build-tmotor.sh -e tasmota32-tmotor-hwtest` gebaut. Voraussetzungen,
+mit `./tools/build-tmotor.sh -e tasmota32-tmc2209` gebaut. Voraussetzungen,
 GPIO-Migration und Sicherheitsverhalten stehen in [tmc2209.md](tmc2209.md).
 Der zusätzliche generische Kompatibilitätsbuild heißt `tasmota32c3-tmc2209`.
 Es verwendet unverändert dasselbe Board-/Partitions-/Safeboot-Layout.
@@ -122,3 +122,21 @@ Verlauf und Grenzen:
   Release diesen Bestandteil separat festlegen/prüfen oder aus Quelle bauen.
 - Keine Flash-/Hardwaretests und keine Zusicherung der OTA-Laufzeitfunktion.
   Freier statischer RAM ersetzt keinen Heap-/Lasttest auf dem Gerät.
+
+## Firmware-Bezeichnung und Entwicklungsstatus
+
+Projekt: **Tasmota TMC2209**, Status **In Entwicklung / Experimental**.
+Das bisherige ESP32-Ziel wurde von `tasmota32-tmotor-hwtest` in
+`tasmota32-tmc2209` umbenannt. Historische Buildberichte behalten ihre damaligen
+Namen und Prüfsummen. Der Funktionsumfang des Zieles ist unverändert.
+Die Anzeige verwendet `CODE_IMAGE_STR="TMC2209"` und die tatsächliche
+Tasmota-Version; die Versionsnummer wird nicht separat festgelegt.
+
+OTA-Datei: `build_output/firmware/tasmota32-tmc2209.bin`.
+Das zusätzlich erzeugte `tasmota32-tmc2209.factory.bin` ist kein OTA-Image.
+Die geerbte OTA_URL bleibt leer; es wird kein öffentlicher Updatekanal eingerichtet.
+Uploadwerkzeuge verwenden weiterhin Tasmotas aus dem Umgebungsnamen abgeleitete
+Artefaktpfade. Dieser Auftrag löst keinen Upload auf ein Gerät aus.
+
+Es gilt der zentrale [Entwicklungs- und Haftungshinweis](../README.md#entwicklungsstatus-und-haftung).
+Er ergänzt die unveränderten Lizenzbedingungen und ist keine Produktfreigabe.

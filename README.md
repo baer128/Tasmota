@@ -1,14 +1,36 @@
 ![Tasmota logo](/tools/logo/TASMOTA_FullLogo_Vector.svg#gh-light-mode-only)![Tasmota logo](/tools/logo/TASMOTA_FullLogo_Vector_White.svg#gh-dark-mode-only)
 
-Aktueller Stand: [Universeller TMC2209-Treiber](docs/tmc2209.md) mit konfigurierbaren GPIOs, persistenter Web-/Konsolenkonfiguration und asynchronen Rules-/Berry-Ereignissen. Motorstrom und Bewegung erfordern ausdrücklich `StepperEnable 1`.
-## Unofficial LILYGO T-Motor fish feeder project
+# Tasmota TMC2209
 
-This fork starts from Tasmota **v16.1.0**, commit
-`49905cfbc4cc3a364041187801b81fe2a50e0ab0`, for a planned TMC2209 stepper
-extension and a separate 20-chamber aquarium fish feeder controller.
-Console-operated motor control is implemented and host-tested; real motion validation
-is pending. The separate feeder application is not implemented.
-This is not an official Tasmota release.
+**Status: In Entwicklung / Experimental**
+
+Universeller TMC2209-Schrittmotortreiber für Tasmota mit konfigurierbaren GPIOs,
+persistenter Web-/Konsolenkonfiguration und asynchronen Rules-/Berry-Ereignissen.
+Das Projekt ist nicht auf einen Fischfutterautomaten beschränkt; dessen separates
+Berry-Script ist nicht Bestandteil der Firmware-Umbenennung.
+Motorstrom und Bewegung erfordern ausdrücklich `StepperEnable 1`.
+Siehe [Treiberbeschreibung](docs/tmc2209.md).
+
+Build: `./tools/build-tmotor.sh -e tasmota32-tmc2209`.
+OTA-Datei: `build_output/firmware/tasmota32-tmc2209.bin`.
+Die Build-Bezeichnung lautet `TMC2209`; die Versionsnummer stammt weiterhin aus
+Tasmota. Dies ist keine offizielle Tasmota-Release-Version.
+Der Fork wurde auf dem Tag **v16.1.0**, Commit
+`49905cfbc4cc3a364041187801b81fe2a50e0ab0`, begonnen.
+
+## Entwicklungsstatus und Haftung
+
+**ENTWICKLUNGSVERSION – NICHT FÜR DEN PRODUKTIVEN EINSATZ FREIGEGEBEN**
+
+Diese Firmware und der enthaltene TMC2209-Treiber befinden sich in der Entwicklung und Erprobung. Sie wurden nicht vollständig getestet oder für sicherheitskritische Anwendungen freigegeben.
+
+Die Software wird ohne Gewährleistung bereitgestellt, soweit gesetzlich zulässig. Eine Haftung für Schäden, Datenverluste, Fehlfunktionen oder Folgeschäden wird im gesetzlich zulässigen Umfang ausgeschlossen. Zwingende gesetzliche Haftungstatbestände bleiben unberührt.
+
+Die Verwendung erfolgt auf eigenes Risiko.
+
+Dieser ergänzende Projekthinweis ersetzt keine Lizenzbedingungen. Die
+[Tasmota-Lizenz](LICENSE.txt), sämtliche Urheberrechtsvermerke und Lizenzhinweise
+von Drittkomponenten bleiben vollständig erhalten.
 
 **AI-Assisted Development**
 

@@ -69,10 +69,10 @@ assert gpio_enum(previous) == gpio_enum(current)[:-5]
 
 host_log = 'build_output/logs/tmc2209-host-final.log'
 assert data(host_log).count(b'PASS:') == 8
-release = build('tasmota32-tmotor-hwtest', 'tmc2209-release-build.log')
+release = build('tasmota32-tmc2209', 'tmc2209-release-build.log')
 assert b'Retrieved ' not in data('build_output/logs/tmc2209-release-build.log')
 release['clean_empty_object_cache'] = True
-release['artifacts'].append(artifact('.pio/build/tasmota32-tmotor-hwtest/firmware.elf'))
+release['artifacts'].append(artifact('.pio/build/tasmota32-tmc2209/firmware.elf'))
 app = data(release['artifacts'][0]['path'])
 factory = data(release['artifacts'][1]['path'])
 assert factory[0xE0000:] == app and len(app) < 0x2D0000
@@ -89,7 +89,7 @@ boot_app0 = str(Path.home() / '.local/share/tasmota-platformio/packages/framewor
 assert factory[0xE000:0xE000 + len(data(boot_app0))] == data(boot_app0)
 embedded[boot_app0] = dict(artifact(boot_app0), offset=0xE000)
 headers = {'app': image_check(app),
-           'bootloader': image_check(data('.pio/build/tasmota32-tmotor-hwtest/bootloader.bin'))}
+           'bootloader': image_check(data('.pio/build/tasmota32-tmc2209/bootloader.bin'))}
 
 # Linked feature-off build, not merely an unreferenced preprocessor assertion.
 off_map = gzip.decompress(data('build_output/map/tmotor-base.map.gz')).decode()
@@ -97,7 +97,7 @@ for name in ['_ZN6tmotor15HardwareBackend', 'HandleTmc2209', 'Xdrv125']:
     assert name not in off_map
 objdump = Path.home() / '.local/share/tasmota-platformio/packages/toolchain-xtensa-esp-elf/bin/xtensa-esp-elf-objdump'
 symbols = subprocess.check_output([str(objdump), '-t', '-C',
-    str(ROOT / '.pio/build/tasmota32-tmotor-hwtest/firmware.elf')], text=True)
+    str(ROOT / '.pio/build/tasmota32-tmc2209/firmware.elf')], text=True)
 assert any('.iram0.text' in line and 'HardwareBackend::txDone(' in line for line in symbols.splitlines())
 release['rmt_callback_iram'] = 'PASS'
 

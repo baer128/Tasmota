@@ -1,0 +1,84 @@
+{
+  "date": "2026-12-27",
+  "baseline_commit": "c1138979ad5b26367f3a5d2d8841793a37f8f9cb",
+  "branch": "feature/tmc2209-fish-feeder",
+  "environment": "tasmota32-tmc2209",
+  "image_label": "TMC2209",
+  "version_from_unchanged_tasmota_source": "16.0.0.8",
+  "expected_footer": "Tasmota 16.0.0.8 (TMC2209) by Theo Arends",
+  "label_check": "PASS: build flag, unchanged setup/footer source, old label absent and new label present in binary; not observed on hardware",
+  "configuration_check": "Only environment name and CODE_IMAGE_STR changed; board/features/partition/OTA_URL unchanged",
+  "host_tests": {
+    "result": "PASS",
+    "runs": 10,
+    "ubsan": true,
+    "log": {
+      "path": "build_output/logs/tmc2209-rename-host.log",
+      "bytes": 1493,
+      "sha256": "5e4fce67fdfe078f4489f16e933b7cbefc53973cab5f6a00b72e4569436af18f"
+    }
+  },
+  "build": {
+    "result": "SUCCESS",
+    "flash_bytes": 1437322,
+    "static_ram_bytes": 60852,
+    "log": {
+      "path": "build_output/logs/tmc2209-rename-build.log",
+      "bytes": 165255,
+      "sha256": "3e1d442c53d4d2d8378caea4ebcc9e2d3671e061a4e6bdd8d400f913bc104785"
+    },
+    "warnings": [
+      "<command-line>: warning: '__STDC_WANT_LIB_EXT1__' redefined"
+    ],
+    "warning_note": "Repeated command-line macro redefinition during JPEGDEC assembler compilation; SDK flags define __STDC_WANT_LIB_EXT1__=0. No SDK/library flags changed."
+  },
+  "artifacts": [
+    {
+      "path": "build_output/firmware/tasmota32-tmc2209.bin",
+      "bytes": 1437888,
+      "sha256": "65d72f555038eab0cb38a8eb6f54b70ed8ebdb0f73391d17051753b7742868e1"
+    },
+    {
+      "path": "build_output/firmware/tasmota32-tmc2209.factory.bin",
+      "bytes": 2355392,
+      "sha256": "b1b604495920e6f6af11822f4541b009859abd6e65a64c271af01b804a69b3e8"
+    },
+    {
+      "path": ".pio/build/tasmota32-tmc2209/firmware.elf",
+      "bytes": 11007612,
+      "sha256": "e7f572adc6aa3fb513063ebc50882896d825fdeaefd4ed687cc17347d6244cd2"
+    }
+  ],
+  "image_checks": "PASS: ESP32/DIO/4MB, checksum, appended SHA256, embedded factory payloads, app partition fit",
+  "stack": {
+    "result": "PASS",
+    "frames_bytes": {
+      "Xdrv125(unsigned long)": 192,
+      "CmndStepperStatus()": 2752
+    },
+    "dispatcher_budget_bytes": 256,
+    "scope": "static Xtensa entry frames, not measured task peak"
+  },
+  "protected_files_unchanged_sha256": {
+    "LICENSE.txt": "b98fbb37db5b23bc5cfdcd16793206a5a7120a7b01f75374e5e0888376e4691c",
+    "tasmota/include/tasmota_version.h": "c1c38c1382e3fa7df8f79f48b263c32f42d5101c6e56ef371be602573e609bef",
+    "tasmota/user_config_override.h": "0760c2568384e3db8196afa2b1ad8ed4bfe7d9fe71470c3e0aad618320b8d159",
+    "partitions/esp32_partition_app2880k_fs320k.csv": "87247d833603f6670e4c42e833e23ff89b5d2f8c3d3c04ea0ad41f398e0f970c",
+    "variants/tasmota/tasmota32-safeboot.bin": "22c7984df5a56ce961ecab3050165994bfe2e21122967b28f0a2b7c8a48b4e66"
+  },
+  "driver_berry_license_files_unchanged": true,
+  "upstream_readme_preserved": true,
+  "development_disclaimer": "Full user-supplied German notice once in README; documentation links to it; supplements rather than replaces licenses",
+  "changed_sources_sha256": {
+    "README.md": "f39d980ad32ce27b3e4459923afc4f58a8d29442de47085590b0d343175c2971",
+    "docs/build.md": "3d8d53b03b6791c8e7de2a04bdca347346f29fd8304bc9b86b00513cea800c3a",
+    "docs/tmc2209.md": "ab3719c2214c0c891081ac21e4bce8e1d4768b3be532f8d9e0137abd109de3f3",
+    "platformio_tasmota_cenv.ini": "8d8ad7023838aeb75fa2c2df2da362baa1aa52196059592dbe65eaece20e74c9",
+    "tools/verify-tmc2209.py": "cff423f294f8037338d4907ff0a0f394b77fc542016670271976e26c07afb7e2"
+  },
+  "hardware": {
+    "accessed": false,
+    "flashed": false,
+    "display_observed": false
+  }
+}
