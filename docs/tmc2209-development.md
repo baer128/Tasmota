@@ -8,7 +8,7 @@ The working tree was clean. No existing changes were discarded.
 | Requirement | Baseline state | Evidence |
 | --- | --- | --- |
 | UART address 0–3, real readback, IFCNT | Implemented | `tmotor_backend.cpp`; user confirmed address 3 |
-| Current policy, SpreadCycle/StealthChop | Implemented with fixed provisional sense value | `tmotor_policy.h`, `tmotor-current-policy.md` |
+| Current policy, SpreadCycle/StealthChop | Implemented with configurable Rsense | `tmotor_policy.h`, `tmotor-current-policy.md` |
 | Asynchronous finite RMT ramp, abort/cleanup | Implemented and host-tested | `tmotor_backend.cpp`, `generic_stepper.cpp` |
 | Consistent microstep units | Implemented | `tmotor-pulse-units-results.json` |
 | GPIOs / optional generic feature | Partial: fixed LILYGO pins, old build flags | `tmotor_hardware.h`, custom PlatformIO environments |
@@ -36,10 +36,10 @@ list is conditional on the feature.
 Persistence uses existing Tasmota Tfs helpers with a dedicated `/tmc2209.json`,
 a temporary file, exact readback and rename. It does not change the global binary
 Settings layout or share/replace another driver's configuration. A missing file
-uses provisional defaults with RsenseConfigured=false; invalid storage blocks
+uses configured defaults; invalid storage blocks
 normal enable. The decimal value is stored in ohms with six fractional digits.
 
-Only disabled configuration can be saved. Both web and console use the same
+Speed and Accel can also be saved while enabled and idle; other hardware changes require disable. Both web and console use the same
 strict parser and complete configuration validation. The nominal current is
 recomputed from the configured sense resistor; hardware registers are rewritten
 and verified on the next explicit Enable, never by a configuration save.
@@ -65,7 +65,7 @@ multi-motor feature is added.
 - Current registers are derived from editable Rsense on the next explicit
   Enable. Configuration writes cannot energize the motor. The initial 200 mA
   software ceiling requires a separate explicit change before raising current.
-- The default 0.12 ohm remains provisional and cannot enable until entered.
+- The default 0.12 ohm is a normal configurable hardware parameter.
   The status distinguishes nominal calculations from active register settings.
 - No global Tasmota Settings binary layout, partition table, safeboot, OLED
   driver or existing GPIO enum order was changed.

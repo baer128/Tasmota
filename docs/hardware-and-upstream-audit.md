@@ -173,7 +173,7 @@ unterbrochenen Fahrt unsicher; ausgegebene STEP-Impulse beweisen keine Bewegung.
 
 ## Vom Benutzer bestätigte Arbeitsannahme
 
-Am 17.12.2026 wurde 0,12 Ohm ausdrücklich als vorläufiger Wert freigegeben.
+Am 17.12.2026 wurde 0,12 Ohm als Ausgangswert festgelegt. Im universellen Treiber wird der Wert über StepperRsense konfiguriert.
 `include/tmotor_hardware.h` hält ihn zentral als `TMOTOR_R_SENSE_OHM`;
 für andere Boardrevisionen kann er dort oder per Build-Define geändert werden.
 Noch kein Treiber verwendet ihn und es ist kein Motorstrom voreingestellt.

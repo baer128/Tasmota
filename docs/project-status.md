@@ -23,7 +23,7 @@ dokumentieren relative Mikroschrittbewegungen (STEP-Pulse), asynchrones RMT, exp
 Strom-/Chopperkonfiguration und Fehlerbehandlung. Adresse 3, SpreadCycle,
 200/85 mA, 1/16, 100 Mikroschritte/s und 200 Mikroschritte/s² sind die Defaults.
 Boot und Bewegungsende bleiben deaktiviert; keine automatische Tasten-/OLED-
-oder Futterautomatenanbindung. Shunt-/Stromumrechnung bleibt vorläufig.
+oder Futterautomatenanbindung. Die Stromumrechnung verwendet den konfigurierten Rsense-Wert.
 
 Benutzerseitig sind UART, Registerkommunikation und SpreadCycle bestätigt.
 Die neue Bewegungssteuerung wurde lokal simuliert und gebaut, noch nicht real

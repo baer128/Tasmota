@@ -162,3 +162,12 @@ Telemetriehelfer; keine Änderung am Streaming. Regressionen für 4000 Setterauf
 im deaktivierten Zustand und gelinktes Xtensa-Stackbudget. Ein kausaler Nachweis
 für die konkrete Hardware-DoubleException bleibt mangels vollständigem Panicdump
 und manuellem Retest offen. Keine Hardwarezugriffe, kein Flashen, kein Push.
+
+## Aktivierter Stillstand und Konfigurationsantworten (27.12.2026)
+
+KI-gestützte Implementierung von persistenten Speed-/Accel-Änderungen im
+aktivierten Stillstand mit Transaktionsschutz gegen reentrante Bewegungsstarts.
+Befehlsspezifische Wertantworten, explizite Diagnose statt automatischer
+Stepper-Telemetrie und normale Rsense-Konfiguration. Bewegungsereignisse und
+Berry-Dateien unverändert. Host-/Buildnachweise sind lokal dokumentiert; keine
+Hardwaretests, kein Flashen und kein Push durch den Agenten.

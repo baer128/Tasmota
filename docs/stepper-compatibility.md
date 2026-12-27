@@ -35,7 +35,7 @@ ausschließlich ein Compile-/Link-Test und darf nicht aufgerufen werden: Ihre
 lokalen Objekte sind insbesondere kein Lebensdauerentwurf für die Stepper-Task.
 Die Werte für Geschwindigkeit, Beschleunigung und Bewegung dienen nur der
 API-Prüfung. Pins, UART-Adresse und Motorstrom sind Parameter; es wird kein
-Motorstrom festgelegt. `TMOTOR_R_SENSE_OHM` bleibt zentral bei vorläufig 0,12 Ohm.
+Motorstrom festgelegt. `TMOTOR_R_SENSE_OHM` bleibt als Diagnose-Default bei 0,12 Ohm; der universelle Treiber verwendet StepperRsense.
 Die erzeugte Kompatibilitätsfirmware ist kein Flash-/Inbetriebnahmeartefakt.
 
 ## Ressourcenprüfung aus den eingebundenen Quellen

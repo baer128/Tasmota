@@ -124,7 +124,7 @@ bezeichnet nur den IFCNT-Schreibnachweis; `CurrentRegisterReadback` lautet
 Hardwarewert, bei EN=HIGH aber kein Beweis für programmierte Fahr-/Halteströme.
 Der tatsächliche Wicklungsstrom muss später gemessen werden.
 
-## Die vorläufigen 200/100 mA sind keine Stromfreigabe
+## 200/100 mA für die getrennte, gesperrte Hardwarediagnose
 
 Zentrale Werte in `include/tmotor_hardware.h`:
 

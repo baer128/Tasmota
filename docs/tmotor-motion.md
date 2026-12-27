@@ -96,7 +96,7 @@ Ein ungültiger Befehl ändert die Einstellungen nicht. `Busy`,
 
 ## Stromberechnung und Chopper
 
-Zentral: `TMOTOR_R_SENSE_OHM` in `include/tmotor_hardware.h`, vorläufig 0,12 Ω.
+Der universelle Treiber verwendet `StepperRsense` (Default 0,12 Ω); die separate Diagnose-Voreinstellung steht in `include/tmotor_hardware.h`.
 Die Betriebsdefaults und Grenzen stehen in `include/tmotor_motion.h`.
 Die älteren `TMOTOR_TEST_*`-Werte bleiben ausschließlich für die deaktivierte
 Diagnose erhalten (200/100 mA angefordert, nominal ebenfalls 198,874/85,232 mA).
@@ -122,9 +122,8 @@ Für die Defaults ergibt sich:
 | 85 mA Halt | IHOLD=2 | 85,232 mA |
 
 Status liefert `Current`, `HoldCurrent`, `NominalRun_uA`, `NominalHold_uA`,
-`Sense_uOhm`, `IRUN`, `IHOLD` sowie `CurrentProvisional:true`. Dies sind berechnete
-Werte, keine Messungen. Shunt-Toleranz, reale Bestückung und Regelqualität sind
-offen. Niedrige CS-Werte verschlechtern die nutzbare Mikroschrittauflösung.
+`Rsense`, `IRUN` und `IHOLD`. Die Nominalwerte werden aus dem konfigurierten
+Hardwareparameter berechnet. Niedrige CS-Werte verschlechtern die nutzbare Mikroschrittauflösung.
 StealthChop benötigt gemäß Datenblatt IRUN≥8: bei 0,12 Ω etwa 255,695 mA.
 `StepperMode StealthChop` wird bei 200 mA deshalb abgelehnt. Nur nach separat
 bestätigter elektrischer Eignung wäre z. B. 260 mA angefordert darstellbar; dies

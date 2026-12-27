@@ -59,11 +59,8 @@ Der nominale Spannungsspitzenwert am 0,12-Ω-Shunt beträgt bei IRUN6 nur
 | 0,12 Ω | 198,874 / 85,232 mA |
 | 0,13 Ω | 185,616 / 79,550 mA |
 
-Die Stromvorgaben sind daher keine garantierten elektrischen Obergrenzen:
-Bestückung, Referenz-/Widerstandstoleranzen und reale Regelung bleiben zu prüfen.
-Eine einfache Zweileiter-Widerstandsmessung in der Schaltung ist für 0,12 Ω
-kein zuverlässiger Nachweis. Bestückungsangabe/Markierung/Revision und bei Bedarf
-geeignete Niederohm-Messung klären. Der zentrale Wert bleibt vorläufig 0,12 Ω.
+Die Nominalstromberechnung verwendet den konfigurierten Hardwareparameter
+StepperRsense, Default 0,12 Ω. Die Auswahl des Hardwarewerts liegt beim Konfigurierenden.
 
 Empfohlene **deaktivierte Diagnosekonfiguration**:
 
