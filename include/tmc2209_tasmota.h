@@ -55,15 +55,15 @@ bool TmotorSaveSettings(const tmotor::MotionSettings& next) {
 }
 const char* TmotorApplySettings(const tmotor::MotionSettings& next) {
   if(TmotorInhibited()) return "SystemStopping";
-  const char* error=TmotorRuntime.canConfigure(next);
+  const char* error=TmotorRuntime.beginConfiguration(next);
   if(strcmp(error,"None")) return error;
-  if(!TmotorSaveSettings(next)) return TmotorStorageError="SettingsSaveFailed";
-  TmotorStorageError="None";
-  return TmotorRuntime.configure(next);
+  const bool saved=TmotorSaveSettings(next);
+  TmotorStorageError=saved ? "None" : "SettingsSaveFailed";
+  return TmotorRuntime.endConfiguration(next,saved);
 }
 void TmotorLoadSettings() {
   TmotorStorageError="None";
-  if(!TfsFileExists(TmotorConfigFile)) return; // Provisional defaults cannot enable.
+  if(!TfsFileExists(TmotorConfigFile)) return;
   String json=TfsLoadString(TmotorConfigFile);
   tmotor::MotionSettings settings;
   if(!tmotor::decodeSettings(const_cast<char*>(json.c_str()),settings) ||
@@ -82,7 +82,7 @@ void TmotorStatusJson(char* out,size_t size) {
     "\"HardwareLocked\":false,\"Initialized\":%s,\"PinsConfigured\":%s,\"Communication\":%s,\"Enabled\":%s,\"Busy\":%s,"
     "\"Position\":%lld,\"PositionExact\":\"%lld\",\"PositionValid\":%s,\"AbsolutePosition\":false,\"Unit\":\"Microsteps\",\"RequestedMove\":%d,"
     "\"MoveId\":\"%s\",\"LastMoveId\":\"%s\",\"LastResult\":\"%s\",\"LastError\":\"%s\","
-    "\"Address\":%u,\"Rsense\":%u.%06u,\"RsenseConfigured\":%s,\"CurrentProvisional\":true,\"Reverse\":%u,"
+    "\"Address\":%u,\"Rsense\":%u.%06u,\"RsenseConfigured\":%s,\"Reverse\":%u,"
     "\"Mode\":\"%s\",\"Microsteps\":%u,\"Speed\":%u,\"Accel\":%u,\"Current\":%u,\"HoldCurrent\":%u,\"CurrentLimit\":%u,"
     "\"NominalRun_uA\":%u,\"NominalHold_uA\":%u,\"IRUN\":%u,\"IHOLD\":%u,\"VSENSE\":%u,"
     "\"RegistersApplied\":%s,\"CurrentRegisterReadback\":\"NotSupported_WriteOnly\","
@@ -90,7 +90,7 @@ void TmotorStatusJson(char* out,size_t size) {
     TmotorRuntime.state(),TmotorRuntime.error(),TmotorStorageError,TmotorRuntime.disableReason(),TmotorRuntime.enabled()?"true":"false",pins?"true":"false",
     TmotorRuntime.enabled()&&d.communication?"true":"false",TmotorRuntime.enabled()?"true":"false",TmotorRuntime.busy()?"true":"false",
     (long long)TmotorRuntime.position(),(long long)TmotorRuntime.position(),TmotorRuntime.positionValid()?"true":"false",TmotorRuntime.requested(),
-    id,last_id,last.state,last.error,s.address,s.rsense_uohm/1000000,s.rsense_uohm%1000000,s.rsense_set?"true":"false",s.reverse?1:0,
+    id,last_id,last.state,last.error,s.address,s.rsense_uohm/1000000,s.rsense_uohm%1000000,"true",s.reverse?1:0,
     s.spread?"SpreadCycle":"StealthChop",s.microsteps,s.speed,s.accel,s.run,s.hold,s.current_limit,
     unsigned(p.run_ma*1000),unsigned(p.hold_ma*1000),p.irun,p.ihold,p.vsense?1:0,
     TmotorRuntime.enabled()&&d.registers&&d.current_write_ack?"true":"false",TmotorHardware.lastPulseCount(),s.interpolate?"true":"false",s.hold_after_move?"true":"false",

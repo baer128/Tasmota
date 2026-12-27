@@ -11,8 +11,8 @@ constexpr uint32_t StepHighTicks = 8; // 1 us; LOW >=1 us throughout the range.
 struct MotionSettings {
   uint16_t run = 200, hold = 85, microsteps = 16;
   uint16_t current_limit = 200; // User-supplied motor/board ceiling, not a rating.
-  uint32_t rsense_uohm = 120000; // Editable provisional default; JSON stores decimal ohms.
-  bool rsense_set = false, reverse = false;
+  uint32_t rsense_uohm = 120000; // Configured hardware value; JSON stores decimal ohms.
+  bool rsense_set = true, reverse = false; // Legacy file field, no enable interlock.
   uint32_t speed = 100, accel = 200; // STEP pulses/s and STEP pulses/s^2.
   uint8_t address = 3;
   bool spread = true;

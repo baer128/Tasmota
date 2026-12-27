@@ -91,7 +91,7 @@ inline bool decodeSettings(char* json,MotionSettings& result) {
   }
   uint32_t v;
   if(!root["RsenseSet"].isNum() || !unsignedValue(root["RsenseSet"].getStr(),v) || v>1) return false;
-  s.rsense_set=v;
+  s.rsense_set=true; // Accept legacy RsenseSet=0/1; hardware value is authoritative.
   if(validateMotion(s)) return false;
   result=s; return true;
 }

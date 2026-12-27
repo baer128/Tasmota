@@ -62,6 +62,10 @@ class HardwareBackend : public generic_stepper::Backend {
   bool prepareMotion(bool spreadcycle);
   generic_stepper::Error powerOn();
   generic_stepper::Error monitor(); // One bounded UART register per invocation.
+  // Owner-task idle configuration only; no GPIO/UART/resource operations.
+  void setNextMotionTiming(uint32_t speed, uint32_t accel) {
+    config_.speed_hz=speed; config_.acceleration=accel;
+  }
  private:
   void snapshotStream();
   StreamReport stream_report_;

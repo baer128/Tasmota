@@ -15,8 +15,11 @@ void command(const char* name,const char* payload="") {
   assert(false);
 }
 void expect(const char* name,const char* payload,const char* error) {
-  command(name,payload); if(!strstr(response,error)) fprintf(stderr,"%s %s => %s expected %s\n",name,payload,response,error);
-  assert(strstr(response,error));
+  command(name,payload);
+  const bool setting=std::string("|Speed|Accel|Microsteps|Current|HoldCurrent|CurrentLimit|Mode|Address|Rsense|Reverse|HoldAfterMove|Interpolation|").find(std::string("|")+name+"|")!=std::string::npos;
+  const bool ok=setting && !strcmp(error,"None") ? (!strstr(response,"Error") && strstr(response,(std::string("\"Stepper")+name+"\":").c_str())) : strstr(response,error)!=nullptr;
+  if(!ok) fprintf(stderr,"%s %s => %s expected %s\n",name,payload,response,error);
+  assert(ok);
 }
 void fresh() {
   TmotorInShutdownHook=TmotorInterruptsPaused=TmotorRestarting=false; event_callback=nullptr;
@@ -52,7 +55,7 @@ int main() {
   assert(p.irun==6 && p.ihold==2 && p.run_ma<200 && p.hold_ma>85 && p.hold_ma<85.5);
   for(const char* name:{"Speed","Accel","Microsteps","Current","HoldCurrent","Address","Enable"}) {
     for(const char* invalid:{"x","1.5","-1","2147483648","10000000000","1x"}) { command(name,invalid); assert(!strstr(response,"\"Error\":\"None\"")); }
-    command(name); assert(strstr(response,"\"Stepper\""));
+    command(name); assert(strstr(response, (std::string("\"Stepper")+name+"\":").c_str()));
   }
   fresh();
   expect("Speed","0","SpeedRange"); expect("Speed","200001","SpeedRange");
@@ -80,7 +83,7 @@ int main() {
   pin_conflict=true; expect("Enable","1","PinsMissingOrInvalid"); assert(fake::state.en_low==0); pin_conflict=false;
   expect("Enable","1","None"); assert(TmotorRuntime.enabled() && fake::state.transmissions==0);
   assert((fake::state.regs[0x6c]&15)==3 && fake::state.regs[0x22]==0 && fake::state.regs[0x10]==0x10602);
-  expect("Speed","90","DisableBeforeConfig"); expect("Reset","","DisableBeforeReset");
+  expect("Speed","100","None"); expect("Reset","","DisableBeforeReset");
   expect("HardwareTest","3 CONFIRM_POWER_WIRING_EN","DisableBeforeDiagnosis");
   expect("Move","2147450880","MovePulseLimit"); expect("Move","-2147450880","MovePulseLimit"); expect("Move","0","InvalidMove");
   fake::state.running=true;

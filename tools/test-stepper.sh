@@ -49,3 +49,10 @@ done
   tasmota/generic_stepper.cpp "$stepper_test_dir/json.o" "$stepper_test_dir/jsmn.o" \
   tests/stepper/test_streaming.cpp -o "$stepper_test_dir/streaming"
 "$stepper_test_dir/streaming"
+
+"${CXX:-g++}" -std=c++11 -Wall -Wextra -Werror -pedantic \
+  -g -fsanitize=undefined -fno-sanitize-recover=all \
+  -DSTEPPER_HOST_TEST -DTMOTOR_TEST_SPREADCYCLE=1 -Itests/stepper/fakes -Iinclude -Ilib/default/jsmn-shadinger-1.0/src \
+  tasmota/generic_stepper.cpp "$stepper_test_dir/json.o" "$stepper_test_dir/jsmn.o" \
+  tests/stepper/test_idle_config.cpp -o "$stepper_test_dir/idle_config"
+"$stepper_test_dir/idle_config"

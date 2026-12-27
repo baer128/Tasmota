@@ -8,8 +8,11 @@ void command(const char* name,const char* payload="") {
   assert(Xdrv125(FUNC_COMMAND));
 }
 void expect(const char* name,const char* payload,const char* error) {
-  command(name,payload); if(!strstr(response,error)) fprintf(stderr,"%s %s => %s expected %s\n",name,payload,response,error);
-  assert(strstr(response,error));
+  command(name,payload);
+  const bool setting=std::string("|Speed|Accel|Microsteps|Current|HoldCurrent|CurrentLimit|Mode|Address|Rsense|Reverse|HoldAfterMove|Interpolation|").find(std::string("|")+name+"|")!=std::string::npos;
+  const bool ok=setting && !strcmp(error,"None") ? (!strstr(response,"Error") && strstr(response,(std::string("\"Stepper")+name+"\":").c_str())) : strstr(response,error)!=nullptr;
+  if(!ok) fprintf(stderr,"%s %s => %s expected %s\n",name,payload,response,error);
+  assert(ok);
 }
 void fresh() {
   TmotorInShutdownHook=TmotorInterruptsPaused=TmotorRestarting=false; event_callback=nullptr;
@@ -66,13 +69,13 @@ int main() {
     noMotion();
   }
   assert(command_dispatches-dispatch_before==4000 && events.empty());
-  // Telemetry still emits a complete object through the extracted helper.
+  // Diagnostics require an explicit status request; telemetry stays quiet.
   response[0]=0;Xdrv125(FUNC_JSON_APPEND);
-  assert(strstr(response,",\"Stepper\":{") && strstr(response,"\"StreamDiagnostic\":{") && response[strlen(response)-1]=='}');
+  assert(response[0]==0); // No unsolicited diagnostic telemetry.
   fresh(); events.clear();
   tmotor::MotionSettings defaults;
   assert(!strcmp(TmotorRuntime.configure(defaults),"None"));
-  expect("Enable","1","RsenseNotConfigured");
+  expect("Enable","1","None"); expect("Enable","0","None");
   expect("Current","260","RunExceedsCurrentLimit");
   for(const char* bad:{"0","-0.12","nan","inf","0.12x","0.12;1","1.000001","0.009999","1e-1","0.1234567",".12","0."})
     expect("Rsense",bad,"RsenseRange");

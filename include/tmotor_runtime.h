@@ -36,26 +36,56 @@ class Runtime {
     return strcmp(error_,"None") && strcmp(error_,"Stopped") ? "Fault" : "Disabled";
   }
   const char* canConfigure(const MotionSettings& next) const {
+    if(configuring_.load()) return "ConfigurationBusy";
+    return configurationError(next);
+  }
+  const char* beginConfiguration(const MotionSettings& next) {
+    if(configuring_.exchange(true)) return "ConfigurationBusy";
+    const char* error=configurationError(next);
+    if(strcmp(error,"None")) configuring_=false;
+    return error;
+  }
+  const char* endConfiguration(const MotionSettings& next, bool saved) {
+    const char* error=saved ? configurationError(next) : "SettingsSaveFailed";
+    if(!strcmp(error,"None")) {
+      if(position_ && settings_.microsteps!=next.microsteps) known_=false;
+      settings_=next;
+      if(enabled_) hardware_.setNextMotionTiming(next.speed,next.accel);
+    }
+    configuring_=false;
+    return error;
+  }
+  const char* configure(const MotionSettings& next) {
+    const char* error=beginConfiguration(next);
+    return strcmp(error,"None") ? error : endConfiguration(next,true);
+  }
+ private:
+  const char* configurationError(const MotionSettings& next) const {
     if(busy()) return "Busy";
-    if(enabled_) return "DisableBeforeConfig";
+    if(enabled_ && (next.run!=settings_.run || next.hold!=settings_.hold ||
+        next.microsteps!=settings_.microsteps || next.current_limit!=settings_.current_limit ||
+        next.rsense_uohm!=settings_.rsense_uohm || next.reverse!=settings_.reverse ||
+        next.address!=settings_.address || next.spread!=settings_.spread ||
+        next.hold_after_move!=settings_.hold_after_move || next.interpolate!=settings_.interpolate))
+      return "DisableBeforeConfig";
     if(controller_.fault()==generic_stepper::Error::CleanupFailed) return "CleanupFailed";
     const char* error=validateMotion(next);
     return error ? error : "None";
   }
-  const char* configure(const MotionSettings& next) {
-    const char* error=canConfigure(next);
-    if(strcmp(error,"None")) return error;
-    // Never combine an existing relative position with a different angular unit.
-    if(position_ && settings_.microsteps!=next.microsteps) known_=false;
-    settings_=next;
-    return "None";
-  }
+  // Tasmota commands have one owner task. Also exclude reentrant move/enable
+  // calls during filesystem callbacks/yields, across validation and commit.
+  struct Gate {
+    std::atomic<bool>& flag; bool acquired;
+    explicit Gate(std::atomic<bool>& f):flag(f),acquired(!f.exchange(true)) {}
+    ~Gate() { if(acquired) flag=false; }
+  };
+ public:
   const char* enable() {
+    Gate gate(configuring_); if(!gate.acquired) return "ConfigurationBusy";
     if(busy()) return "Busy";
     if(enabled_) return "None";
     disable_reason_="InitializationFailed";
     if(const char* error=validateMotion(settings_)) return error_=error;
-    if(!settings_.rsense_set) return error_="RsenseNotConfigured";
     if(!known_) return error_="PositionUnknown_ResetRequired";
     if(controller_.shutdown()!=generic_stepper::Error::None) return error_="CleanupFailed";
     if(!hardware_.prepareMotion(settings_.spread)) return error_="PinsOrResourcesUnavailable";
@@ -83,6 +113,7 @@ class Runtime {
     return result;
   }
   const char* resetPosition() {
+    if(configuring_.load()) return "ConfigurationBusy";
     if(busy()) return "Busy";
     if(enabled_) return "DisableBeforeReset";
     if(controller_.shutdown()!=generic_stepper::Error::None) return error_="CleanupFailed";
@@ -90,6 +121,7 @@ class Runtime {
     return error_="None";
   }
   const char* move(int32_t pulses) {
+    Gate gate(configuring_); if(!gate.acquired) return "ConfigurationBusy";
     if(busy()) return "Busy";
     if(pending_) return "CompletionPending";
     if(!known_) return "PositionUnknown_ResetRequired";
@@ -130,6 +162,7 @@ class Runtime {
     return error_;
   }
   HardwareBackend& hardware_;
+  std::atomic<bool> configuring_{false};
   generic_stepper::Controller controller_;
   MotionSettings settings_;
   bool enabled_=false, known_=true, active_=false, pending_=false;

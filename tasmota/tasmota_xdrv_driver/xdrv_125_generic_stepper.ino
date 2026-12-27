@@ -51,7 +51,7 @@ void (* const GenericStepperCommands[])(void) PROGMEM = {
 #endif
 };
 
-void CmndStepperStatus(void) {
+__attribute__((noinline)) void CmndStepperStatus(void) {
 #ifdef USE_TMC2209
   char json[2304]; TmotorStatusJson(json,sizeof(json));
   Response_P(PSTR("{\"Stepper\":%s}"),json);
@@ -110,11 +110,29 @@ bool TmotorNumber(int32_t& value) {
   if(XdrvMailbox.data && XdrvMailbox.data_len==1 && XdrvMailbox.data[0]=='0') { value=0; return true; }
   return generic_stepper::parsePulses(XdrvMailbox.data,XdrvMailbox.data_len,value);
 }
+void TmotorSettingValue(const char* key) {
+  const auto& s=TmotorRuntime.settings();
+  if(!strcmp(key,"Mode")) { Response_P(PSTR("{\"StepperMode\":\"%s\"}"),s.spread?"SpreadCycle":"StealthChop"); return; }
+  if(!strcmp(key,"Rsense")) { Response_P(PSTR("{\"StepperRsense\":%u.%06u}"),s.rsense_uohm/1000000,s.rsense_uohm%1000000); return; }
+  uint32_t value=0;
+  if(!strcmp(key,"Speed")) value=s.speed;
+  else if(!strcmp(key,"Accel")) value=s.accel;
+  else if(!strcmp(key,"Microsteps")) value=s.microsteps;
+  else if(!strcmp(key,"Current")) value=s.run;
+  else if(!strcmp(key,"HoldCurrent")) value=s.hold;
+  else if(!strcmp(key,"CurrentLimit")) value=s.current_limit;
+  else if(!strcmp(key,"Address")) value=s.address;
+  else if(!strcmp(key,"Reverse")) value=s.reverse;
+  else if(!strcmp(key,"HoldAfterMove")) value=s.hold_after_move;
+  else if(!strcmp(key,"Interpolation")) value=s.interpolate;
+  Response_P(PSTR("{\"Stepper%s\":%u}"),key,value);
+}
 void TmotorSetting(const char* key) {
-  if(!XdrvMailbox.data_len) { CmndStepperStatus(); return; }
+  if(!XdrvMailbox.data_len) { TmotorSettingValue(key); return; }
   auto settings=TmotorRuntime.settings();
-  const char* error=tmotor::setSetting(settings,key,XdrvMailbox.data);
+  const char* error=TmotorRuntime.busy() ? "Busy" : tmotor::setSetting(settings,key,XdrvMailbox.data);
   if(!strcmp(error,"None")) error=TmotorApplySettings(settings);
+  if(!strcmp(error,"None")) { TmotorSettingValue(key); return; }
   char command[32]; snprintf(command,sizeof(command),"Stepper%s",key);
   TmotorResult(command,error);
 }
@@ -134,7 +152,7 @@ void CmndStepperRsense() { TmotorSetting("Rsense"); }
 void CmndStepperReverse() { TmotorSetting("Reverse"); }
 void CmndStepperCurrentLimit() { TmotorSetting("CurrentLimit"); }
 void CmndStepperEnable() {
-  if(!XdrvMailbox.data_len) { CmndStepperStatus(); return; }
+  if(!XdrvMailbox.data_len) { Response_P(PSTR("{\"StepperEnable\":%u}"),TmotorRuntime.enabled()?1:0); return; }
   int32_t v=0;
   const char* error;
   if(!TmotorNumber(v) || (v!=0 && v!=1)) error="Expected_0_1";
@@ -183,16 +201,6 @@ void CmndStepperHardwareTest(void) {
 }
 #endif
 
-#ifdef USE_TMC2209
-// Keep the telemetry buffer off EVERY other driver-hook call stack. With LTO,
-// a block-local array in FUNC_JSON_APPEND reserved 2448 bytes in Xdrv125 even
-// for FUNC_COMMAND, on top of settings/filesystem frames. Preserve this boundary.
-__attribute__((noinline)) void TmotorAppendStatus(void) {
-  char json[2304]; TmotorStatusJson(json,sizeof(json));
-  ResponseAppend_P(PSTR(",\"Stepper\":%s"),json);
-}
-#endif
-
 bool Xdrv125(uint32_t function) {
   switch (function) {
     case FUNC_COMMAND: return DecodeCommand(kGenericStepperCommands, GenericStepperCommands);
@@ -211,9 +219,8 @@ bool Xdrv125(uint32_t function) {
       TmotorFlushSettings();
       TmotorPublishEvent();
       break;
-    case FUNC_JSON_APPEND:
-      TmotorAppendStatus();
-      break;
+    // Full diagnostics are explicit StepperStatus responses, not telemetry.
+    // Terminal movement events are independently published by TmotorPublishEvent.
     case FUNC_RESET_SETTINGS:
       TmotorRuntime.stop();
       TmotorApplySettings(tmotor::MotionSettings{});

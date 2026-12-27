@@ -22,9 +22,11 @@ int Pin(unsigned role) { for(unsigned p=0;p<40;++p) if(GetPin(p)==(role<<5)) ret
 bool PinUsed(unsigned role) { return Pin(role)>=0; }
 std::map<std::string,std::string> files;
 bool save_fail=false,rename_fail=false,short_write=false;
+void (*save_callback)()=nullptr;
 bool TfsFileExists(const char* p) { return files.count(p); }
 String TfsLoadString(const char* p) { return files.count(p) ? files[p] : ""; }
 bool TfsSaveFile(const char* p,const uint8_t* b,unsigned n) {
+  if(save_callback) save_callback();
   if(save_fail) return false;
   files[p]=std::string(reinterpret_cast<const char*>(b),short_write?n/2:n); return true;
 }

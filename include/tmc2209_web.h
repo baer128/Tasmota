@@ -29,7 +29,7 @@ void HandleTmc2209() {
   WSContentSend_P(PSTR("<fieldset><legend>TMC2209 (one motor)</legend><p>State: %s; error: %s; storage: %s</p><p>GPIO configuration: %s. Assign STEP, DIR, EN, RX and TX in Configure Module.</p><p>Communication: %s (only monitored while enabled).</p>"),
     TmotorRuntime.state(),TmotorRuntime.error(),TmotorStorageError,TmotorPinsFree()?"Complete":"Missing or invalid",
     TmotorRuntime.enabled()&&TmotorHardware.diagnostic().communication?"Valid":"Inactive / unverified");
-  WSContentSend_P(PSTR("<p>Result: %s</p><p>Check the actual sense resistors and motor/board current rating. A wrong R_SENSE can produce a higher physical current. 0.12 ohm is only a provisional default.</p><form method='post' action='tmc2209' onsubmit='return tcvalidate()'><input type='hidden' name='token' value='%s'>"),message,TmotorBootId);
+  WSContentSend_P(PSTR("<p>Result: %s</p><p>R_SENSE is the configured hardware parameter used for current calculation.</p><form method='post' action='tmc2209' onsubmit='return tcvalidate()'><input type='hidden' name='token' value='%s'>"),message,TmotorBootId);
   TmotorWebNumber("Address","UART address (0-3)",s.address,0,3);
   WSContentSend_P(PSTR("<p><label for='Rsense'>R_SENSE (ohm)</label><input id='Rsense' name='Rsense' type='number' required min='0.01' max='1' step='0.000001' value='%u.%06u'></p><p><label>Microsteps per full step</label><select name='Microsteps' id='Microsteps'>"),s.rsense_uohm/1000000,s.rsense_uohm%1000000);
   for(unsigned n=1;n<=256;n*=2) WSContentSend_P(PSTR("<option value='%u'%s>%u</option>"),n,n==s.microsteps?" selected":"",n);
@@ -43,7 +43,7 @@ void HandleTmc2209() {
   TmotorWebNumber("Speed","Speed (microsteps/s)",s.speed,1,tmotor::MaxSpeed);
   TmotorWebNumber("Accel","Acceleration (microsteps/s squared)",s.accel,1,1000000);
   const auto plan=tmotor::motionCurrent(s);
-  WSContentSend_P(PSTR("<p>Nominal current (not measured): run %u uA, hold %u uA; IRUN %u, IHOLD %u, VSENSE %u.</p><p><label><input name='confirm' type='checkbox' value='1' required>I checked R_SENSE and the current limit for this board and motor.</label></p><p id='tcerror'></p><button type='submit'%s>Save configuration</button></form></fieldset>"),
+  WSContentSend_P(PSTR("<p>Nominal current (not measured): run %u uA, hold %u uA; IRUN %u, IHOLD %u, VSENSE %u.</p><p><label><input name='confirm' type='checkbox' value='1' required>Save these hardware and motor settings.</label></p><p id='tcerror'></p><button type='submit'%s>Save configuration</button></form></fieldset>"),
     unsigned(plan.run_ma*1000),unsigned(plan.hold_ma*1000),plan.irun,plan.ihold,plan.vsense?1:0,TmotorRuntime.enabled()?" disabled":"");
   WSContentSend_P(PSTR("<script>function tcvalidate(){let v=k=>Number(document.getElementById(k).value),r=v('Current'),h=v('HoldCurrent'),s=v('Rsense'),lim=v('CurrentLimit'),u=.180/((s+.020)*Math.SQRT2*32)*1000;if(r>32*u)u=.325/((s+.020)*Math.SQRT2*32)*1000;let a=Math.floor(r/u),b=Math.floor(Math.min(r,h+.5)/u),e='';if(h>r||r>lim)e='Hold must be <= run <= motor/board limit';else if(a<1||a>32||b<1||b>32)e='Currents not representable with this R_SENSE';else if(document.getElementById('Mode').value==='StealthChop'&&a<9)e='StealthChop requires IRUN >= 8; do not increase current without checking the motor';document.getElementById('tcerror').textContent=e;return !e;}</script>"));
   WSContentSpaceButton(BUTTON_CONFIGURATION); WSContentStop();
